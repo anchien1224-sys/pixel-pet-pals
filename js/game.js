@@ -1,4 +1,6 @@
-import { FURNI_BY_ID, MAX_FURNITURE, AREA } from "./furniture.js";
+import { FURNI_BY_ID, MAX_FURNITURE, AREA, inSeason } from "./furniture.js";
+import { DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
+import { SPECIES } from "./sprites.js";
 // ============================================================
 //  遊戲規則（純邏輯，不碰畫面也不碰資料庫）
 //  想調整數值？改這個檔案就好。
@@ -42,9 +44,14 @@ export function healthOf(room, now = Date.now()) {
   return                        { id: "full",   label: "吃飽飽！", hours: h };
 }
 
-export function newRoomData({ petName, uid, name, now = Date.now() }) {
+export function newRoomData({ petName, uid, name, species = "mochi", now = Date.now() }) {
   return {
     petName,
+    species: SPECIES[species] ? species : "mochi",
+    wall: DEFAULT_WALL,
+    floor: DEFAULT_FLOOR,
+    decorOwned: [],
+    furniture: [],
     level: 1,
     xp: 0,
     coins: START_COINS,
@@ -166,6 +173,7 @@ export function clampPos(type, x, y) {
 export function applyBuy(room, { type, uid, id, now = Date.now() }) {
   const f = FURNI_BY_ID[type];
   if (!f) throw new Error("沒有這個家具");
+  if (!inSeason(f.season, now)) throw new Error(`「${f.name}」是${f.season.label}限定，現在買不到喔`);
   if (room.coins < f.price) throw new Error(`金幣不夠，${f.name} 要 ${f.price} 金幣`);
   const list = furnitureOf(room);
   if (list.length >= MAX_FURNITURE) throw new Error(`房間最多只能放 ${MAX_FURNITURE} 件家具`);
@@ -183,4 +191,32 @@ export function applyFurniturePatch(room, itemId, patch) {
   const next = { ...it, ...patch };
   Object.assign(next, clampPos(next.type, next.x, next.y));
   return { furniture: list.map((f) => (f.id === itemId ? next : f)) };
+}
+
+// ---------------- 壁紙 / 地板 ----------------
+export function ownsDecor(room, id) {
+  const d = DECOR_BY_ID[id];
+  return !!d && (d.price === 0 || (room.decorOwned || []).includes(id));
+}
+
+// 買壁紙或地板（買了就直接換上）
+export function applyBuyDecor(room, id, now = Date.now()) {
+  const d = DECOR_BY_ID[id];
+  if (!d) throw new Error("沒有這個樣式");
+  if (ownsDecor(room, id)) return applySetDecor(room, id);
+  if (!inSeason(d.season, now)) throw new Error(`「${d.name}」是${d.season.label}限定，現在買不到喔`);
+  if (room.coins < d.price) throw new Error(`金幣不夠，${d.name} 要 ${d.price} 金幣`);
+  return { coins: room.coins - d.price, decorOwned: [...(room.decorOwned || []), id], [d.kind]: id };
+}
+
+// 換成已經擁有的壁紙或地板（免費）
+export function applySetDecor(room, id) {
+  const d = DECOR_BY_ID[id];
+  if (!ownsDecor(room, id)) throw new Error("還沒買這個樣式");
+  return { [d.kind]: id };
+}
+
+export function applySetSpecies(room, species) {
+  if (!SPECIES[species]) throw new Error("沒有這種寵物");
+  return { species };
 }

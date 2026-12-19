@@ -3,7 +3,7 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applySetSpecies,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
@@ -36,9 +36,9 @@ export class LocalBackend {
   async getProfile() { return this.data.profile; }
   async saveProfile(p) { this.data.profile = { ...this.data.profile, ...p }; this._save(); }
 
-  async createRoom(petName, myName) {
+  async createRoom(petName, myName, species) {
     const code = randomCode();
-    this.data.rooms[code] = newRoomData({ petName, uid: this.user.uid, name: myName });
+    this.data.rooms[code] = newRoomData({ petName, uid: this.user.uid, name: myName, species });
     this.data.posts[code] = [];
     await this.saveProfile({ roomId: code, name: myName });
     return code;
@@ -88,6 +88,11 @@ export class LocalBackend {
     Object.assign(room, applyFurniturePatch(room, itemId, patch));
     this._save();
   }
+
+  _roomOp(roomId, fn) { const r = this.data.rooms[roomId]; Object.assign(r, fn(r)); this._save(); }
+  async buyDecor(roomId, id) { this._roomOp(roomId, (r) => applyBuyDecor(r, id)); }
+  async setDecor(roomId, id) { this._roomOp(roomId, (r) => applySetDecor(r, id)); }
+  async setSpecies(roomId, sp) { this._roomOp(roomId, (r) => applySetSpecies(r, sp)); }
 
   async getImage(roomId, post) { return post.imageUrl; }
   async toggleLike(roomId, post) {

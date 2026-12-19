@@ -15,7 +15,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-storage.js";
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
-  applyBuy, applyFurniturePatch,
+  applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applySetSpecies,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -51,13 +51,13 @@ export class FirebaseBackend {
   }
 
   // ---------- 房間 ----------
-  async createRoom(petName, myName) {
+  async createRoom(petName, myName, species) {
     let code;
     for (let i = 0; i < 5; i++) {
       code = randomCode();
       if (!(await getDoc(doc(this.db, "rooms", code))).exists()) break;
     }
-    await setDoc(doc(this.db, "rooms", code), newRoomData({ petName, uid: this.user.uid, name: myName }));
+    await setDoc(doc(this.db, "rooms", code), newRoomData({ petName, uid: this.user.uid, name: myName, species }));
     await this.saveProfile({ roomId: code, name: myName });
     return code;
   }
@@ -183,6 +183,18 @@ export class FirebaseBackend {
       tx.update(ref, applyFurniturePatch(snap.data(), itemId, patch));
     });
   }
+
+  // 壁紙、地板、寵物種類：讀最新資料再改，避免跟好友同時操作時互相蓋掉
+  async _roomTx(roomId, fn) {
+    const ref = doc(this.db, "rooms", roomId);
+    await runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      tx.update(ref, fn(snap.data()));
+    });
+  }
+  buyDecor(roomId, id) { return this._roomTx(roomId, (r) => applyBuyDecor(r, id)); }
+  setDecor(roomId, id) { return this._roomTx(roomId, (r) => applySetDecor(r, id)); }
+  setSpecies(roomId, sp) { return this._roomTx(roomId, (r) => applySetSpecies(r, sp)); }
 
   // ---------- 動態牆 ----------
   async getImage(roomId, post) {

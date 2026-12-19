@@ -3,6 +3,9 @@
 //  想加新家具？照著下面的格式多加一筆就好！
 //    layer: "wall" 掛牆上 / "floor" 放地上 / "rug" 鋪地上（永遠在最底層）
 //    rows: 像素圖，每個字元一種顏色（顏色表在 FURNI_PALETTE），"." 是透明
+//    use:  寵物可以怎麼用它 { pose: "sit" 坐 / "sleep" 睡, dx: 左右偏移, dy: 離底部幾格,
+//          front: 從第幾排開始畫在寵物前面（看起來像陷進去 / 蓋被子）, fromCol: 從第幾欄開始 }
+//    season: 季節限定 { from: "月-日", to: "月-日", label: "名稱" }，只有這段期間買得到
 // ============================================================
 
 export const FURNI_PALETTE = {
@@ -85,7 +88,7 @@ export const FURNITURE = [
     ".KWWWWWWK.",
     "..KKKKKK..",
   ]},
-  { id: "chair", name: "木椅", price: 45, layer: "floor", rows: [
+  { id: "chair", name: "木椅", price: 45, layer: "floor", use: { pose: "sit", dx: 0, dy: 4, front: 7 }, rows: [
     "..KKKKKKKK..",
     "..KbbbbbbK..",
     "..KboooobK..",
@@ -115,7 +118,7 @@ export const FURNITURE = [
     "KbbbbbbbbbbbbK",
     "KKKKKKKKKKKKKK",
   ]},
-  { id: "beanbag", name: "懶骨頭", price: 55, layer: "floor", rows: [
+  { id: "beanbag", name: "懶骨頭", price: 55, layer: "floor", use: { pose: "sit", dx: 0, dy: 2, front: 4 }, rows: [
     "....KKKKKK....",
     "..KKMMMMMMKK..",
     ".KMMMmmMMMMMK.",
@@ -183,7 +186,7 @@ export const FURNITURE = [
     "...KbbbbbbbbK...",
     "...KKKKKKKKKK...",
   ]},
-  { id: "bed", name: "小床", price: 120, layer: "floor", rows: [
+  { id: "bed", name: "小床", price: 120, layer: "floor", use: { pose: "sleep", dx: 3, dy: 3, front: 4, fromCol: 9 }, rows: [
     "KKKK..................",
     "KbbK..................",
     "KbbK..................",
@@ -196,6 +199,103 @@ export const FURNITURE = [
     "KbbbbbbbbbbbbbbbbbbbbK",
     "KoKKKKKKKKKKKKKKKKKKoK",
     "KKK................KKK",
+  ]},
+  // ---------------- 季節限定 ----------------
+  { id: "xmastree", name: "聖誕樹", price: 88, layer: "floor", season: { from: "12-01", to: "12-31", label: "聖誕節" }, rows: [
+    "......YY......",
+    ".....YYYY.....",
+    "......YY......",
+    ".....KlLK.....",
+    "....KlLLLK....",
+    "...KlLRLLLK...",
+    "...KLLLLYLK...",
+    "..KlLLLLLLLK..",
+    "...KLLALLLK...",
+    "..KlLLLLRLLK..",
+    ".KlLYLLLLLALK.",
+    "..KLLLLLLLLK..",
+    ".KlLLRLLLLYLK.",
+    "KlLLLLLLLLLLLK",
+    "KKKKKKKKKKKKKK",
+    ".....KooK.....",
+    "....KRRRRK....",
+    "....KKKKKK....",
+  ]},
+  { id: "snowman", name: "雪人", price: 66, layer: "floor", season: { from: "12-01", to: "02-28", label: "冬季" }, rows: [
+    "....KKKK....",
+    "....KggK....",
+    "....KggK....",
+    "..KKKKKKKK..",
+    "...KWWWWK...",
+    "..KWKWWKWK..",
+    "..KWWOOWWK..",
+    "..KWWWWWWK..",
+    "...KRRRRK...",
+    "..KWWRWWWK..",
+    ".KWWWWKWWWK.",
+    "KWWWWWWWWWWK",
+    "KWWWWWKWWWWK",
+    "KwWWWWWWWWwK",
+    ".KwwWWWWwwK.",
+    "..KKKKKKKK..",
+  ]},
+  { id: "lantern", name: "新春燈籠", price: 66, layer: "wall", season: { from: "01-15", to: "02-28", label: "農曆新年" }, rows: [
+    "....KK....",
+    "....KK....",
+    "..KKKKKK..",
+    ".KRRRRRRK.",
+    "KRRYRRYRRK",
+    "KRRRRRRRRK",
+    "KRRYYYYRRK",
+    "KRRYRRYRRK",
+    "KRRRRRRRRK",
+    ".KRRRRRRK.",
+    "..KKKKKK..",
+    "....YY....",
+    "...YYYY...",
+    "...Y..Y...",
+  ]},
+  { id: "sakura", name: "櫻花盆栽", price: 70, layer: "floor", season: { from: "03-01", to: "04-30", label: "春天" }, rows: [
+    "....KKKKKK....",
+    "..KKppPPppKK..",
+    ".KppPPppPPppK.",
+    "KpPPppPPpPPppK",
+    "KppPPpppPPpPpK",
+    "KPppPPppPPPppK",
+    ".KppPPppoPPpK.",
+    "..KKpKoKKpKK..",
+    ".....KooK.....",
+    ".....KooK.....",
+    "....KoooK.....",
+    ".....KooK.....",
+    "....KKKKKK....",
+    "....KtTTtK....",
+    "....KTTTTK....",
+    ".....KTTK.....",
+    ".....KKKK.....",
+  ]},
+  { id: "watermelon", name: "大西瓜", price: 45, layer: "floor", season: { from: "07-01", to: "08-31", label: "夏天" }, rows: [
+    "..KKKKKKKKKK..",
+    ".KRRKRRRRKRRK.",
+    "KRRRRRRKRRRRRK",
+    "KRKRRRRRRRRKRK",
+    "KWWWWWWWWWWWWK",
+    "KLLLLLLLLLLLLK",
+    ".KKKKKKKKKKKK.",
+  ]},
+  { id: "pumpkin", name: "南瓜燈", price: 60, layer: "floor", season: { from: "10-01", to: "10-31", label: "萬聖節" }, rows: [
+    "......KK......",
+    "......KLK.....",
+    "...KKKKKKKK...",
+    "..KOOOOOOOOK..",
+    ".KOOOOOOOOOOK.",
+    "KOOYYOOOOYYOOK",
+    "KOOOYOOOOYOOOK",
+    "KOOOOOYYOOOOOK",
+    "KOYYYYYYYYYYOK",
+    ".KOOYOYOYOOOK.",
+    "..KOOOOOOOOK..",
+    "...KKKKKKKK...",
   ]},
 ];
 
@@ -215,15 +315,41 @@ export function furniSize(type) {
 }
 
 // 把家具畫到 canvas 上（1 像素 = 1 格，交給 CSS 放大）
-export function drawFurniture(canvas, type) {
+// fromRow / fromCol：只畫一部分（寵物坐上去時，畫在寵物前面的那一塊）
+export function drawFurniture(canvas, type, { fromRow = 0, fromCol = 0 } = {}) {
   const f = FURNI_BY_ID[type];
   if (!f) return;
   canvas.width = f.rows[0].length;
   canvas.height = f.rows.length;
   const ctx = canvas.getContext("2d");
   f.rows.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (ch === ".") return;
+    if (ch === "." || y < fromRow || x < fromCol) return;
     ctx.fillStyle = FURNI_PALETTE[ch];
     ctx.fillRect(x, y, 1, 1);
   }));
+}
+
+// ---------------- 季節 ----------------
+const md = (d) => (d.getMonth() + 1) * 100 + d.getDate();
+const parseMD = (s) => { const [m, d] = s.split("-").map(Number); return m * 100 + d; };
+
+// 今天在不在這個季節裡（支援跨年，例如 12-01 ~ 02-28）
+export function inSeason(season, now = Date.now()) {
+  if (!season) return true;
+  const t = md(new Date(now)), a = parseMD(season.from), b = parseMD(season.to);
+  return a <= b ? t >= a && t <= b : t >= a || t <= b;
+}
+
+// 還剩幾天 / 幾月幾號開賣
+export function seasonText(season, now = Date.now()) {
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const [fm, fd] = season.from.split("-").map(Number);
+  if (inSeason(season, now)) {
+    const [tm, td] = season.to.split("-").map(Number);
+    let end = new Date(today.getFullYear(), tm - 1, td);
+    if (end < today) end = new Date(today.getFullYear() + 1, tm - 1, td);
+    const days = Math.round((end - today) / 86400000) + 1;
+    return { on: true, text: `${season.label}限定・剩 ${days} 天` };
+  }
+  return { on: false, text: `${season.label}限定・${fm}/${fd} 開賣` };
 }

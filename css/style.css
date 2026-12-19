@@ -90,11 +90,9 @@ input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 .badge { position: absolute; top: 4px; right: 26%; background: var(--red); color: #fff; font-style: normal; font-size: 10px; padding: 1px 5px; }
 
 /* 寵物房間 */
-.room-scene { --u: 7px; position: relative; height: 260px; touch-action: pan-y; user-select: none; -webkit-user-select: none; overflow: hidden;
-  background:
-    linear-gradient(#0000 68%, var(--line) 68%, var(--line) 69.5%, #0000 69.5%),
-    repeating-linear-gradient(90deg, #5a3d2b 0 24px, #4d3425 24px 48px) bottom / 100% 31% no-repeat,
-    repeating-linear-gradient(0deg, #3a2f63 0 6px, #352a5b 6px 12px); }
+.room-scene { --u: 7px; position: relative; height: 260px; touch-action: pan-y; user-select: none; -webkit-user-select: none; overflow: hidden; background: #352a5b; }
+.wall-bg { position: absolute; left: 0; right: 0; top: 0; height: 68%; z-index: 0; }
+.floor-bg { position: absolute; left: 0; right: 0; bottom: 0; height: 32%; z-index: 0; border-top: 4px solid var(--line); }
 .window { position: absolute; z-index: 0; top: 20px; left: 24px; width: 72px; height: 60px; background: #2a5b8f;
   box-shadow: 0 0 0 4px #c7b18a, 0 0 0 7px var(--line);
   background-image: linear-gradient(90deg, #0000 47%, #c7b18a 47% 53%, #0000 53%), linear-gradient(#0000 47%, #c7b18a 47% 53%, #0000 53%); }
@@ -181,7 +179,7 @@ input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 .toast.show { opacity: 1; }
 
 /* ============ 房間與家具 ============ */
-.pet-wrap { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: calc(var(--u) * 16); height: calc(var(--u) * 16); z-index: 92; pointer-events: none; }
+.pet-wrap { position: absolute; left: 50%; top: 92%; transform: translate(-50%, -100%); transition: left var(--walk, 0s) linear, top var(--walk, 0s) linear; width: calc(var(--u) * 16); height: calc(var(--u) * 16); z-index: 92; pointer-events: none; }
 #pet-canvas { width: 100%; height: 100%; }
 .pet-wrap .shadow { position: absolute; left: 12%; right: 12%; bottom: -4px; height: calc(var(--u) * 1.5); background: #00000055; }
 #pet-canvas.bob { animation: bob 1.2s steps(2) infinite; }
@@ -191,17 +189,15 @@ input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 @keyframes eat { 50% { transform: translateY(-14px) scale(1.06, .94); } }
 .pet-wrap .bubble { left: 40%; }
 
-.furni-layer { position: absolute; inset: 0; z-index: 1; }
+.furni-layer { position: absolute; inset: 0; }
 .furni { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; transform: translate(-50%, -100%); touch-action: none; }
 .furni.flip { transform: translate(-50%, -100%) scaleX(-1); }
 .editing .furni { cursor: grab; outline: 2px dashed #ffffff55; outline-offset: 2px; }
 .editing .furni.sel { outline: 2px dashed var(--yellow); }
 .editing .furni.dragging { cursor: grabbing; filter: drop-shadow(0 6px 0 #00000066); }
-.editing { background-image: linear-gradient(#ffffff10 1px, transparent 1px), linear-gradient(90deg, #ffffff10 1px, transparent 1px),
-    linear-gradient(#0000 68%, var(--line) 68%, var(--line) 69.5%, #0000 69.5%),
-    repeating-linear-gradient(90deg, #5a3d2b 0 24px, #4d3425 24px 48px), repeating-linear-gradient(0deg, #3a2f63 0 6px, #352a5b 6px 12px);
-  background-size: 14px 14px, 14px 14px, auto, 100% 31%, auto; background-position: 0 0, 0 0, 0 0, bottom, 0 0; background-repeat: repeat, repeat, no-repeat, no-repeat, repeat; }
-.editing .pet-wrap { opacity: .45; }
+.editing::after { content: ""; position: absolute; inset: 0; z-index: 150; pointer-events: none;
+  background-image: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px); background-size: 14px 14px; }
+.editing .pet-wrap { opacity: .45; pointer-events: none !important; }
 .editing .pet-wrap .bubble { display: none; }
 
 .scene-btn { position: absolute; right: 10px; top: 10px; z-index: 210; background: #00000088; color: var(--text); border: 0; padding: 6px 10px; font-size: 12px; cursor: pointer;
@@ -227,3 +223,32 @@ input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 .store-row span { flex: 1; }
 .store-row .btn { margin: 0; padding: 6px 10px; font-size: 13px; }
 .tab { padding-left: 0; padding-right: 0; }
+
+/* 寵物動作 */
+#pet-canvas.walk { animation: walk .3s steps(2) infinite; }
+@keyframes walk { 50% { transform: translateY(calc(var(--u) * -1)); } }
+.pet-wrap.sit .shadow, .pet-wrap.sleep .shadow { display: none; }
+.pet-wrap.face-left #pet-canvas { scale: -1 1; }
+.pet-wrap.bubble-left .bubble { left: auto; right: 40%; }
+.pet-wrap.bubble-left .bubble::after { left: auto; right: 14px; }
+.pet-wrap.clickable { pointer-events: auto; cursor: pointer; }
+.zzz { position: absolute; font-size: 14px; color: #cfe3ff; text-shadow: 2px 2px 0 var(--line); animation: zzz 2.4s steps(6) forwards; pointer-events: none; z-index: 200; }
+@keyframes zzz { to { transform: translate(18px, -50px); opacity: 0; } }
+.furni.usable:not(.editing *) { cursor: pointer; }
+
+/* 寵物種類選擇 */
+.species-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.species-opt { background: var(--bg); border: 0; padding: 8px; cursor: pointer; text-align: center; box-shadow: 0 0 0 2px var(--line); }
+.species-opt canvas { width: 64px; height: 64px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+.species-opt b { display: block; font-size: 14px; }
+.species-opt small { color: var(--muted); font-size: 11px; }
+.species-opt.sel { box-shadow: 0 0 0 3px var(--yellow); background: #3a2f63; }
+
+/* 商店分區 */
+.shop-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.shop-item.locked { opacity: .55; }
+.shop-item .season { font-size: 11px; color: var(--yellow); background: #00000055; padding: 2px 4px; margin-bottom: 4px; }
+.shop-item .season.off { color: var(--muted); }
+.decor-thumb { height: 70px; margin-bottom: 8px; box-shadow: inset 0 0 0 2px var(--line); }
+.shop-item.current { box-shadow: 0 0 0 var(--px) var(--yellow); }
+.seat-front { pointer-events: none; outline: none !important; }

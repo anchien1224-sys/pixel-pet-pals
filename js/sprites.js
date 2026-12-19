@@ -1,19 +1,16 @@
 // ============================================================
 //  像素寵物圖（16x16）。每個字元代表一種顏色，"." 是透明。
 //  想改造型？直接改下面的字元畫就好！
+//  想新增寵物種類？在 SPECIES 裡照格式多加一種。
 // ============================================================
 
-const PALETTE = {
+// 所有種類共用的顏色
+const BASE_PALETTE = {
   K: "#1a1423", // 外框
-  W: "#fff6e6", // 蛋殼白
+  W: "#fff6e6", // 白
   S: "#ffd27a", // 蛋殼花紋
-  P: "#ff8fb1", // 身體粉
-  p: "#ffc4d6", // 身體亮部
-  D: "#d9577f", // 身體暗部
   E: "#1a1423", // 眼睛
   H: "#ffffff", // 眼睛反光
-  C: "#ff5d73", // 腮紅
-  Y: "#ffd84d", // 角/冠
   G: "#8a8f98", // 墓碑灰
   g: "#b9bec7", // 墓碑亮
   d: "#5b606b", // 墓碑暗
@@ -21,109 +18,189 @@ const PALETTE = {
   m: "#7cc36e", // 草亮
 };
 
-const SPRITES = {
-  egg: [
-    "................",
-    "......KKKK......",
-    ".....KWWWWK.....",
-    "....KWWWWWWK....",
-    "....KWSSWWWK....",
-    "...KWWWWWWWWK...",
-    "...KWWWWWSSWK...",
-    "...KWSSWWWWWK...",
-    "..KWWWWWWWWWWK..",
-    "..KWWWWSSWWWWK..",
-    "..KWWWWWWWWSWK..",
-    "..KWSWWWWWWWWK..",
-    "...KWWWWWWWWK...",
-    "....KWWWWWWK....",
-    ".....KKKKKK.....",
-    "................",
-  ],
-  baby: [
-    "................",
-    "................",
-    "................",
-    "......KKKK......",
-    "....KKppPPKK....",
-    "...KppPPPPPPK...",
-    "...KpPPPPPPPK...",
-    "..KPPEHPPEHPPK..",
-    "..KPPEEPPEEPPK..",
-    "..KPCPPKKPPCPK..",
-    "..KPPPPPPPPPPK..",
-    "..KDPPPPPPPPDK..",
-    "...KDDPPPPDDK...",
-    "....KKKDDKKK....",
-    "................",
-    "................",
-  ],
-  adult: [
-    "...KK......KK...",
-    "..KYYK....KYYK..",
-    "..KYPPKKKKPPYK..",
-    "...KPpppppPPK...",
-    "..KPppPPPPPPPK..",
-    ".KPpPPPPPPPPPPK.",
-    ".KPPEEHPPPEEHPK.",
-    ".KPPEEEPPPEEEPK.",
-    ".KPCCPPKKKPPCCK.",
-    ".KPPPPPPKPPPPPK.",
-    "KDKPPPPPPPPPPKDK",
-    "KDKPPPPPPPPPPKDK",
-    ".KDPPPPPPPPPPDK.",
-    "..KDDPPPPPPDDK..",
-    "..KDDKKKKKKDDK..",
-    "...KK......KK...",
-  ],
-  dead: [
-    "................",
-    ".....KKKKKK.....",
-    "....KggggggK....",
-    "...KgGGGGGGdK...",
-    "...KgGGKGGGdK...",
-    "...KgGKKKGGdK...",
-    "...KgGGKGGGdK...",
-    "...KgGGKGGGdK...",
-    "...KgGGGGGGdK...",
-    "...KgGKGKGKdK...",
-    "...KgGGGGGGdK...",
-    "...KgGGGGGGdK...",
-    "..KKKKKKKKKKKK..",
-    ".KmMmMMmMMmMmMK.",
-    ".KKKKKKKKKKKKKK.",
-    "................",
-  ],
+const EGG = [
+  "................",
+  "......KKKK......",
+  ".....KWWWWK.....",
+  "....KWWWWWWK....",
+  "....KWSSWWWK....",
+  "...KWWWWWWWWK...",
+  "...KWWWWWSSWK...",
+  "...KWSSWWWWWK...",
+  "..KWWWWWWWWWWK..",
+  "..KWWWWSSWWWWK..",
+  "..KWWWWWWWWSWK..",
+  "..KWSWWWWWWWWK..",
+  "...KWWWWWWWWK...",
+  "....KWWWWWWK....",
+  ".....KKKKKK.....",
+  "................",
+];
+
+const DEAD = [
+  "................",
+  ".....KKKKKK.....",
+  "....KggggggK....",
+  "...KgGGGGGGdK...",
+  "...KgGGKGGGdK...",
+  "...KgGKKKGGdK...",
+  "...KgGGKGGGdK...",
+  "...KgGGKGGGdK...",
+  "...KgGGGGGGdK...",
+  "...KgGKGKGKdK...",
+  "...KgGGGGGGdK...",
+  "...KgGGGGGGdK...",
+  "..KKKKKKKKKKKK..",
+  ".KmMmMMmMMmMmMK.",
+  ".KKKKKKKKKKKKKK.",
+  "................",
+];
+
+export const SPECIES = {
+  // ---------------- 麻糬怪（原本的粉紅寵物）----------------
+  mochi: {
+    name: "麻糬怪",
+    desc: "軟綿綿的粉紅色小怪獸",
+    voice: ["咕嚕～", "噗噗！", "嘿嘿"],
+    body: "P",
+    palette: {
+      P: "#ff8fb1", p: "#ffc4d6", D: "#d9577f", C: "#ff5d73", Y: "#ffd84d",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        "................",
+        "......KKKK......",
+        "....KKppPPKK....",
+        "...KppPPPPPPK...",
+        "...KpPPPPPPPK...",
+        "..KPPEHPPEHPPK..",
+        "..KPPEEPPEEPPK..",
+        "..KPCPPKKPPCPK..",
+        "..KPPPPPPPPPPK..",
+        "..KDPPPPPPPPDK..",
+        "...KDDPPPPDDK...",
+        "....KKKDDKKK....",
+        "................",
+        "................",
+      ],
+      adult: [
+        "...KK......KK...",
+        "..KYYK....KYYK..",
+        "..KYPPKKKKPPYK..",
+        "...KPpppppPPK...",
+        "..KPppPPPPPPPK..",
+        ".KPpPPPPPPPPPPK.",
+        ".KPPEEHPPPEEHPK.",
+        ".KPPEEEPPPEEEPK.",
+        ".KPCCPPKKKPPCCK.",
+        ".KPPPPPPKPPPPPK.",
+        "KDKPPPPPPPPPPKDK",
+        "KDKPPPPPPPPPPKDK",
+        ".KDPPPPPPPPPPDK.",
+        "..KDDPPPPPPDDK..",
+        "..KDDKKKKKKDDK..",
+        "...KK......KK...",
+      ],
+    },
+  },
+
+  // ---------------- 黑柴犬 ----------------
+  shiba: {
+    name: "黑柴犬",
+    desc: "黑毛、眉毛兩點棕，尾巴捲捲",
+    voice: ["汪！", "汪汪！", "嗚～", "（搖尾巴）"],
+    body: "n",
+    lid: "#9a97b0", // 閉眼的線用淺灰色，黑毛上才看得到
+    palette: {
+      K: "#0c0a12", // 黑柴的外框要更深，才分得出黑毛
+      N: "#3a3747", // 黑毛
+      n: "#57546b", // 黑毛亮部（眼睛周圍）
+      T: "#d98a3d", // 棕色（麻呂眉、臉頰、腳）
+      W: "#fff3e0", // 白色（嘴邊、胸口）
+      P: "#ff8fb1", // 耳朵內側、舌頭
+      S: "#3a3846", // 蛋上的黑色斑點
+      E: "#0c0a12",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        "..KK........KK..",
+        ".KNPK......KPNK.",
+        ".KNNPKKKKKKPNNK.",
+        ".KNnNNNNNNNNnNK.",
+        "KNNTNNNNNNNNTNNK",
+        "KnHEEnNNNNnHEEnK",
+        "KnEEEnNNNNnEEEnK",
+        "KTTnnWWWWWWnnTTK",
+        ".KTWWWWKKWWWWTK.",
+        "..KKWWWPPWWWKK..",
+        "..KNNKWWWWKNNKKK",
+        "..KNNNWWWWNNNKNK",
+        "..KTTKNNNNKTTKK.",
+        "...KK.KKKK.KK...",
+      ],
+      adult: [
+        ".KK..........KK.",
+        "KNPK........KPNK",
+        "KNNPK......KPNNK",
+        "KNNNNKKKKKKNNNNK",
+        "KNnNNNNNNNNNNnNK",
+        "KNNTTNNNNNNTTNNK",
+        "KnHEEnNNNNnHEEnK",
+        "KnEEEnNNNNnEEEnK",
+        "KTTnnNWWWWNnnTTK",
+        ".KTTWWWKKWWWTTK.",
+        "..KKWWWPPWWWKKKK",
+        "..KNKWWWWWWKNKNK",
+        ".KNNNKWWWWKNNNNK",
+        ".KNNNNWWWWNNNKK.",
+        ".KTTNNNNNNNNTTK.",
+        "..KKK.KKKK.KKK..",
+      ],
+    },
+  },
 };
 
-export function spriteSize() { return 16; }
+export const SPECIES_IDS = Object.keys(SPECIES);
+export function speciesOf(id) { return SPECIES[id] || SPECIES.mochi; }
 
-// 把字元畫成 canvas。weak=true 會讓顏色變灰暗
-export function drawSprite(canvas, key, { weak = false } = {}) {
-  const rows = SPRITES[key];
+// 把字元畫成 canvas
+//   weak=true   顏色變灰暗、眼睛半閉
+//   closed=true 閉眼（睡覺）
+export function drawSprite(canvas, key, { weak = false, closed = false, species = "mochi" } = {}) {
+  const sp = speciesOf(species);
+  const rows = key === "dead" ? DEAD : sp.sprites[key];
+  const pal = { ...BASE_PALETTE, ...sp.palette };
   const scale = Math.floor(canvas.width / 16);
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x * scale, y * scale, scale, scale); };
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
-      let col = PALETTE[ch];
+      let col = pal[ch];
       if (weak && ch !== "K" && ch !== "E") col = desat(col);
-      ctx.fillStyle = col;
-      ctx.fillRect(x * scale, y * scale, scale, scale);
+      px(x, y, col);
     });
   });
-  // 虛弱時眼睛變成「－ －」半閉眼
-  if (weak && key !== "egg" && key !== "dead") {
-    const eyeRow = key === "baby" ? 7 : 6;
-    for (const y of [eyeRow, eyeRow + 1]) {
+  // 閉眼：最上面一排眼睛變成毛色，最下面一排變成一條線「－ －」
+  if ((weak || closed) && key !== "egg" && key !== "dead") {
+    const eyeRows = rows.map((r, y) => (/[EH]/.test(r) ? y : -1)).filter((y) => y >= 0);
+    const top = eyeRows[0], bottom = eyeRows[eyeRows.length - 1];
+    const bodyCol = weak ? desat(pal[sp.body]) : pal[sp.body];
+    for (const y of eyeRows) {
       [...rows[y]].forEach((ch, x) => {
         if (ch !== "E" && ch !== "H") return;
-        ctx.fillStyle = y === eyeRow ? desat(PALETTE.P) : PALETTE.K;
-        ctx.fillRect(x * scale, y * scale, scale, scale);
+        px(x, y, y === bottom ? (sp.lid || pal.K) : bodyCol);
       });
     }
+    void top;
   }
 }
 
@@ -135,5 +212,8 @@ function desat(hex) {
   return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
 }
 
-export const SPRITE_KEYS = Object.keys(SPRITES);
-export const _SPRITES = SPRITES; // 給測試用
+export function _allSprites() { // 給測試用
+  const out = { dead: DEAD };
+  for (const [id, sp] of Object.entries(SPECIES)) for (const [k, rows] of Object.entries(sp.sprites)) out[`${id}.${k}`] = rows;
+  return out;
+}

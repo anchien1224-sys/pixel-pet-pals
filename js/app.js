@@ -2,12 +2,13 @@
 //  主程式：畫面切換、按鈕事件、把資料畫到畫面上
 // ============================================================
 import { firebaseConfig, PHOTO_MODE } from "./config.js";
-import { drawSprite } from "./sprites.js";
+import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
   xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS,
-  furnitureOf, clampPos as clampPosLocal,
+  furnitureOf, clampPos as clampPosLocal, ownsDecor,
 } from "./game.js";
-import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture } from "./furniture.js";
+import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
+import { WALLS, FLOORS, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -32,7 +33,7 @@ function ask(text, yes = "確定") {
 const state = {
   backend: null, user: null, profile: null, roomId: null, room: null,
   posts: [], missionDone: [], unsub: [], pendingPhoto: null, pendingMission: "",
-  commentUnsub: new Map(), lastSeenPost: Number(store("pp_lastSeen") || 0),
+  commentUnsub: new Map(), lastSeenPost: Number(store("pp_lastSeen") || 0), setupSpecies: "mochi",
 };
 
 // ---------------- 啟動 ----------------
@@ -59,6 +60,7 @@ async function boot() {
   if (joinCode) $("#setup-code").value = joinCode.toUpperCase();
 
   drawSprite($("#login-pet"), "egg");
+  renderSpeciesPicker($("#setup-species"), state.setupSpecies, (id) => { state.setupSpecies = id; });
   state.backend.onAuth(onAuthChanged);
   setInterval(() => { if (state.room) { renderPet(); renderMissions(); } refreshTimes(); }, 60 * 1000);
 }
@@ -88,6 +90,7 @@ function cleanup() {
   setEditing(false);
   $("#furni-layer").innerHTML = "";
   furniEls.clear();
+  petReset();
 }
 
 function show(id) {
@@ -127,10 +130,14 @@ function renderRoom(prev) {
   $("#top-name").textContent = r.petName;
   $("#top-lv").textContent = "Lv." + r.level;
   $("#top-coins").textContent = r.coins;
+  renderDecor();
   renderPet();
   renderMembers();
   renderFurniture();
   renderShop();
+  renderSpeciesPicker($("#set-species"), r.species || "mochi", (id) => {
+    if (id !== (state.room.species || "mochi")) state.backend.setSpecies(state.roomId, id).then(() => toast(`${state.room.petName} 變成${SPECIES[id].name}了！`)).catch(toastErr);
+  });
   if (document.activeElement !== $("#set-pet")) $("#set-pet").value = r.petName;
   $("#set-name").value = state.profile.name;
   $("#room-code").textContent = r.id;
@@ -146,8 +153,8 @@ function renderPet() {
   const stage = stageOf(r.level);
   const dead = health.id === "dead", weak = health.id === "weak";
   const cv = $("#pet-canvas");
-  drawSprite(cv, dead ? "dead" : stage.id, { weak });
-  cv.classList.toggle("bob", !dead && !weak && !cv.classList.contains("eat"));
+  drawSprite(cv, dead ? "dead" : stage.id, { weak, closed: pet.mode === "sleep", species: r.species });
+  cv.classList.toggle("bob", !dead && !weak && !cv.classList.contains("eat") && !cv.classList.contains("walk") && pet.mode !== "sleep");
   cv.classList.toggle("weak", weak);
 
   const need = xpToNext(r.level);
@@ -170,11 +177,14 @@ function renderPet() {
 
   const hour = new Date().getHours();
   $("#room-scene").classList.toggle("night", hour < 6 || hour >= 18);
-  if (!cv.classList.contains("eat")) $("#pet-bubble").textContent = bubbleText(health, stage);
+  if (!cv.classList.contains("eat") && !pet.talking) $("#pet-bubble").textContent = bubbleText(health, stage);
+  if (dead || weak) petGoHome();
 }
 
 function bubbleText(health, stage) {
   if (health.id === "dead") return "R.I.P.";
+  if (pet.mode === "sleep") return "呼…呼…";
+  if (pet.mode === "sit" && health.id !== "weak") return stage.id === "egg" ? "（蛋窩著不動）" : "好舒服～";
   if (stage.id === "egg") return health.id === "weak" ? "（蛋殼好冷…）" : ["（咕嚕咕嚕）", "（蛋在晃動）", "（喀…喀…）"][Math.floor(Date.now() / 60000) % 3];
   return { full: "好飽～謝謝！", ok: "今天拍了什麼？", hungry: "肚子餓了…", weak: "好…餓…" }[health.id];
 }
@@ -263,6 +273,7 @@ async function doFeed() {
 }
 
 function playEat(text, result) {
+  if (pet.mode === "sleep") { pet.mode = "idle"; pet.until = 0; }
   const cv = $("#pet-canvas");
   cv.classList.remove("bob", "eat"); void cv.offsetWidth; cv.classList.add("eat");
   $("#pet-bubble").textContent = text;
@@ -282,7 +293,7 @@ function playEat(text, result) {
 }
 
 function showLevelUp(result) {
-  drawSprite($("#lv-canvas"), result.stage.id);
+  drawSprite($("#lv-canvas"), result.stage.id, { species: state.room.species });
   $("#lv-title").textContent = result.evolved ? "✨ 進化了！✨" : "⬆ 升級了！";
   $("#lv-text").textContent = result.evolved
     ? `${state.room.petName} 長成「${result.stage.name}」了！（Lv.${result.level}）`
@@ -488,6 +499,7 @@ function renderFurniture() {
       el.dataset.id = f.id;
       drawFurniture(el, f.type);
       el.addEventListener("pointerdown", onFurniDown);
+      if (FURNI_BY_ID[f.type].use) el.classList.add("usable");
       $("#furni-layer").append(el);
       furniEls.set(f.id, el);
     }
@@ -499,6 +511,7 @@ function renderFurniture() {
     if (drag?.id === f.id) return; // 正在拖的那件不要被同步蓋掉
     placeFurni(el, f.type, f.x, f.y);
   });
+  petSyncSeat();
 }
 
 function placeFurni(el, type, x, y) {
@@ -530,7 +543,11 @@ function selectFurni(id) {
 }
 
 function onFurniDown(e) {
-  if (!editing) return;
+  if (!editing) {
+    const f = furnitureOf(state.room).find((x) => x.id === e.currentTarget.dataset.id);
+    if (f && FURNI_BY_ID[f.type].use) petUse(f, 40000 + Math.random() * 20000, true);
+    return;
+  }
   e.preventDefault();
   const el = e.currentTarget;
   const id = el.dataset.id;
@@ -542,6 +559,7 @@ function onFurniDown(e) {
   el.setPointerCapture(e.pointerId);
   el.classList.add("dragging");
   el.onpointermove = (ev) => {
+    if (pet.seatId === id) petStandUp();
     const dx = ((ev.clientX - drag.startX) / drag.rect.width) * 100;
     const dy = ((ev.clientY - drag.startY) / drag.rect.height) * 100;
     if (Math.abs(ev.clientX - drag.startX) + Math.abs(ev.clientY - drag.startY) > 3) drag.moved = true;
@@ -555,6 +573,7 @@ function onFurniDown(e) {
     const d = drag;
     drag = null;
     if (!d.moved) return;
+    if (pet.seatId === d.id) petSyncSeat({ x: d.x, y: d.y });
     try { await state.backend.updateFurniture(state.roomId, d.id, { x: d.x, y: d.y }); }
     catch (err) { toastErr(err); renderFurniture(); }
   };
@@ -582,34 +601,70 @@ function renderShop() {
   $("#shop-coins").textContent = room.coins;
   const owned = {};
   furnitureOf(room).forEach((f) => (owned[f.type] = (owned[f.type] || 0) + 1));
-  const grid = $("#shop-grid");
-  if (!grid.children.length) {
-    FURNITURE.forEach((f) => {
-      const card = document.createElement("div");
-      card.className = "shop-item";
+
+  // 家具 + 季節限定
+  const fillFurni = (grid, items) => {
+    if (!grid.children.length) items.forEach((f) => {
+      const card = shopCard(f.name, f.price, (thumb) => {
+        const cv = document.createElement("canvas");
+        drawFurniture(cv, f.id);
+        const { w, h } = furniSize(f.id);
+        const scale = Math.max(1, Math.floor(Math.min(120 / w, 80 / h)));
+        cv.style.width = w * scale + "px"; cv.style.height = h * scale + "px";
+        thumb.append(cv);
+      });
       card.dataset.type = f.id;
-      card.innerHTML = `<div class="shop-thumb"></div><b></b><div class="price">🪙 ${f.price}</div><div class="owned"></div><button class="btn primary">購買</button>`;
-      const cv = document.createElement("canvas");
-      drawFurniture(cv, f.id);
-      const { w, h } = furniSize(f.id);
-      const scale = Math.max(1, Math.floor(Math.min(120 / w, 80 / h)));
-      cv.style.width = w * scale + "px"; cv.style.height = h * scale + "px";
-      card.querySelector(".shop-thumb").append(cv);
-      card.querySelector("b").textContent = f.name;
       const btn = card.querySelector(".btn");
       btn.onclick = () => buyFurni(f.id, btn);
       grid.append(card);
     });
-  }
-  grid.querySelectorAll(".shop-item").forEach((card) => {
-    const f = FURNI_BY_ID[card.dataset.type];
-    const n = owned[f.id] || 0;
-    card.querySelector(".owned").textContent = n ? `已擁有 ${n} 個` : "";
-    const btn = card.querySelector(".btn");
-    btn.classList.toggle("primary", room.coins >= f.price);
-    btn.textContent = room.coins >= f.price ? "購買" : `還差 ${f.price - room.coins}`;
+    grid.querySelectorAll(".shop-item").forEach((card) => {
+      const f = FURNI_BY_ID[card.dataset.type];
+      const n = owned[f.id] || 0;
+      const available = inSeason(f.season);
+      card.querySelector(".owned").textContent = n ? `已擁有 ${n} 個` : "";
+      setSeasonTag(card, f.season);
+      card.classList.toggle("locked", !available);
+      setBuyBtn(card.querySelector(".btn"), room.coins, f.price, available ? "購買" : "還沒開賣");
+    });
+  };
+  fillFurni($("#shop-grid"), FURNITURE.filter((f) => !f.season));
+  // 季節限定：正在賣的排前面
+  const seasonal = FURNITURE.filter((f) => f.season).sort((a, b) => inSeason(b.season) - inSeason(a.season));
+  const sg = $("#season-grid"), order = seasonal.map((f) => f.id).join();
+  if (sg.dataset.order !== order) { sg.innerHTML = ""; sg.dataset.order = order; }
+  fillFurni(sg, seasonal);
+  const onSale = seasonal.filter((f) => inSeason(f.season)).length;
+  $('#shop-tabs [data-sec="season"]').textContent = `🎄 季節限定${onSale ? `（${onSale}）` : ""}`;
+
+  // 壁紙 / 地板
+  [[$("#wall-grid"), WALLS, room.wall || DEFAULT_WALL], [$("#floor-grid"), FLOORS, room.floor || DEFAULT_FLOOR]].forEach(([grid, list, current]) => {
+    if (!grid.children.length) list.forEach((d) => {
+      const card = shopCard(d.name, d.price, (thumb) => {
+        thumb.className = "decor-thumb";
+        thumb.style.background = d.bg;
+      });
+      card.dataset.id = d.id;
+      const btn = card.querySelector(".btn");
+      btn.onclick = () => buyDecor(d.id, btn);
+      grid.append(card);
+    });
+    grid.querySelectorAll(".shop-item").forEach((card) => {
+      const d = DECOR_BY_ID[card.dataset.id];
+      const have = ownsDecor(room, d.id), available = inSeason(d.season);
+      setSeasonTag(card, d.season);
+      card.querySelector(".price").textContent = d.price ? `🪙 ${d.price}` : "免費";
+      card.querySelector(".owned").textContent = have && d.price ? "已擁有" : "";
+      card.classList.toggle("current", d.id === current);
+      card.classList.toggle("locked", !have && !available);
+      const btn = card.querySelector(".btn");
+      if (d.id === current) { btn.textContent = "使用中"; btn.disabled = true; btn.classList.remove("primary"); }
+      else if (have) { btn.textContent = "換上"; btn.disabled = false; btn.classList.add("primary"); }
+      else setBuyBtn(btn, room.coins, d.price, available ? "購買" : "還沒開賣");
+    });
   });
 
+  // 倉庫
   const list = $("#storage-list");
   list.innerHTML = "";
   const stored = furnitureOf(room).filter((f) => !f.placed && FURNI_BY_ID[f.type]);
@@ -630,6 +685,264 @@ function renderShop() {
     row.append(cv, name, btn);
     list.append(row);
   });
+}
+
+function shopCard(name, price, drawThumb) {
+  const card = document.createElement("div");
+  card.className = "shop-item";
+  card.innerHTML = `<div class="shop-thumb"></div><div class="season"></div><b></b><div class="price">🪙 ${price}</div><div class="owned"></div><button class="btn primary">購買</button>`;
+  card.querySelector("b").textContent = name;
+  drawThumb(card.querySelector(".shop-thumb"));
+  return card;
+}
+
+function setSeasonTag(card, season) {
+  const tag = card.querySelector(".season");
+  if (!tag) return;
+  if (!season) return tag.remove();
+  const st = seasonText(season);
+  tag.textContent = st.text;
+  tag.classList.toggle("off", !st.on);
+}
+
+function setBuyBtn(btn, coins, price, label) {
+  const locked = label !== "購買";
+  btn.disabled = locked;
+  btn.classList.toggle("primary", !locked && coins >= price);
+  btn.textContent = locked ? label : coins >= price ? "購買" : `還差 ${price - coins}`;
+}
+
+async function buyDecor(id, btn) {
+  const d = DECOR_BY_ID[id];
+  if (!ownsDecor(state.room, id)) {
+    if (state.room.coins < d.price) return toast(`金幣不夠，還差 ${d.price - state.room.coins} 金幣`);
+    if (!(await ask(`要花 ${d.price} 金幣買「${d.name}」${d.kind === "wall" ? "壁紙" : "地板"}嗎？`, "買！"))) return;
+  }
+  await run(btn, async () => {
+    await state.backend.buyDecor(state.roomId, id);
+    toast(`換上「${d.name}」了！`);
+  });
+}
+
+function renderDecor() {
+  const r = state.room;
+  $("#wall-bg").style.background = (DECOR_BY_ID[r.wall] || DECOR_BY_ID[DEFAULT_WALL]).bg;
+  $("#floor-bg").style.background = (DECOR_BY_ID[r.floor] || DECOR_BY_ID[DEFAULT_FLOOR]).bg;
+}
+
+// ---------------- 寵物種類 ----------------
+function renderSpeciesPicker(box, selected, onPick) {
+  if (box.dataset.sel === selected && box.children.length) return;
+  box.dataset.sel = selected;
+  box.innerHTML = "";
+  SPECIES_IDS.forEach((id) => {
+    const sp = SPECIES[id];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "species-opt" + (id === selected ? " sel" : "");
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 64;
+    drawSprite(cv, "adult", { species: id });
+    const name = document.createElement("b"); name.textContent = sp.name;
+    const desc = document.createElement("small"); desc.textContent = sp.desc;
+    b.append(cv, name, desc);
+    b.onclick = () => {
+      box.querySelectorAll(".species-opt").forEach((x) => x.classList.toggle("sel", x === b));
+      box.dataset.sel = id;
+      onPick(id);
+    };
+    box.append(b);
+  });
+}
+
+// ---------------- 寵物行為：走來走去、坐、睡 ----------------
+// 寵物的位置只存在自己的畫面上（每個人看到的可能不一樣），不會寫進資料庫
+const HOME = { x: 50, y: 92 };
+const pet = { ...HOME, mode: "idle", seatId: null, until: 0, timer: null, zzz: null, talking: false, face: 1 };
+
+function petReset() {
+  clearTimeout(pet.timer); clearInterval(pet.zzz); clearTimeout(pet.arrive);
+  Object.assign(pet, { ...HOME, mode: "idle", seatId: null, until: 0, talking: false });
+  petPlace(0);
+}
+
+function petCanAct() {
+  if (!state.room || editing) return false;
+  const h = healthOf(state.room).id;
+  return h !== "dead" && h !== "weak";
+}
+
+// 把寵物放到 pet.x / pet.y（腳底的位置，百分比），ms 是走過去要花的時間
+function petPlace(ms, z) {
+  const wrap = $("#pet-wrap");
+  wrap.style.setProperty("--walk", ms + "ms");
+  wrap.style.left = pet.x + "%";
+  wrap.style.top = pet.y + "%";
+  wrap.style.zIndex = z ?? Math.round(pet.y);
+  wrap.classList.toggle("face-left", pet.face < 0);
+  wrap.classList.toggle("bubble-left", pet.x > 62);
+  wrap.classList.toggle("sit", pet.mode === "sit");
+  wrap.classList.toggle("sleep", pet.mode === "sleep");
+  const cv = $("#pet-canvas");
+  if (ms > 0) {
+    cv.classList.add("walk"); cv.classList.remove("bob");
+    clearTimeout(pet.walkEnd);
+    pet.walkEnd = setTimeout(() => { cv.classList.remove("walk"); if (state.room) renderPet(); }, ms);
+  }
+}
+
+function petWalkTo(x, y, z) {
+  const scene = $("#room-scene");
+  const dx = ((x - pet.x) / 100) * scene.clientWidth, dy = ((y - pet.y) / 100) * scene.clientHeight;
+  if (Math.abs(dx) > 2) pet.face = dx < 0 ? -1 : 1;
+  pet.x = x; pet.y = y;
+  const ms = Math.round(Math.min(3500, Math.hypot(dx, dy) * 14));
+  petPlace(ms, z);
+  return ms;
+}
+
+// 家具上「坐的位置」：家具底部往上 dy 格、往旁邊 dx 格
+function seatPos(f, override) {
+  const def = FURNI_BY_ID[f.type];
+  const u = pixelUnit(), scene = $("#room-scene");
+  const fx = override?.x ?? f.x, fy = override?.y ?? f.y;
+  const dx = (def.use.dx || 0) * (f.flip ? -1 : 1);
+  return {
+    x: fx + ((dx * u) / scene.clientWidth) * 100,
+    y: fy - ((def.use.dy * u) / scene.clientHeight) * 100,
+    z: Math.round(fy) + 1,
+  };
+}
+
+function petUse(f, duration, byTap = false) {
+  if (!petCanAct()) { if (byTap) petSay(healthOf(state.room).id === "dead" ? "……" : "沒力氣動…"); return; }
+  const def = FURNI_BY_ID[f.type];
+  petStandUp(false);
+  pet.seatId = f.id;
+  pet.mode = "walking";
+  const pos = seatPos(f);
+  const ms = petWalkTo(pos.x, pos.y, Math.max(pos.z, Math.round(pet.y)));
+  if (byTap) petSay(def.use.pose === "sleep" ? "想睡了…" : "去坐坐！");
+  clearTimeout(pet.arrive);
+  pet.arrive = setTimeout(() => {
+    if (pet.seatId !== f.id) return;
+    pet.mode = def.use.pose;
+    pet.until = Date.now() + duration;
+    petPlace(0, pos.z);
+    const cur = furnitureOf(state.room).find((x) => x.id === f.id);
+    if (cur?.placed) showSeatFront(cur);
+    renderPet();
+    if (pet.mode === "sleep") { clearInterval(pet.zzz); pet.zzz = setInterval(spawnZzz, 1600); spawnZzz(); }
+  }, ms + 50);
+}
+
+// 家具「前面那一塊」：疊在寵物上面，看起來像坐進去 / 蓋著被子
+function showSeatFront(f) {
+  let el = $("#seat-front");
+  if (!f) return el?.remove();
+  const def = FURNI_BY_ID[f.type];
+  if (!el) {
+    el = document.createElement("canvas");
+    el.id = "seat-front";
+    el.className = "furni seat-front";
+    $("#furni-layer").append(el);
+  }
+  if (el.dataset.key !== f.type) {
+    drawFurniture(el, f.type, { fromRow: def.use.front || 0, fromCol: def.use.fromCol || 0 });
+    el.dataset.key = f.type;
+  }
+  const { w, h } = furniSize(f.type), u = pixelUnit();
+  el.style.width = w * u + "px"; el.style.height = h * u + "px";
+  el.style.left = f.x + "%"; el.style.top = f.y + "%";
+  el.style.zIndex = Math.round(f.y) + 2;
+  el.classList.toggle("flip", !!f.flip);
+}
+
+function petStandUp(render = true) {
+  showSeatFront(null);
+  if (pet.mode === "idle" && !pet.seatId) return;
+  pet.mode = "idle"; pet.seatId = null; pet.until = 0;
+  clearInterval(pet.zzz); clearTimeout(pet.arrive);
+  $("#pet-wrap").classList.remove("sit", "sleep");
+  if (render && state.room) renderPet();
+}
+
+// 家具被移動、收起來的時候，寵物跟著調整
+function petSyncSeat(override) {
+  if (!pet.seatId || !state.room) return;
+  const f = furnitureOf(state.room).find((x) => x.id === pet.seatId);
+  if (!f || !f.placed) { petStandUp(); petPlace(0); return; }
+  if (pet.mode === "walking") return;
+  const pos = seatPos(f, override);
+  pet.x = pos.x; pet.y = pos.y;
+  petPlace(0, pos.z);
+  if (pet.mode === "sit" || pet.mode === "sleep") showSeatFront(override ? { ...f, ...override } : f);
+}
+
+function petGoHome() {
+  if (pet.x === HOME.x && pet.y === HOME.y && pet.mode === "idle") return;
+  petStandUp(false);
+  Object.assign(pet, HOME);
+  petPlace(0);
+}
+
+function spawnZzz() {
+  if (pet.mode !== "sleep") return clearInterval(pet.zzz);
+  const z = document.createElement("div");
+  z.className = "zzz";
+  z.textContent = ["z", "Z", "z z"][Math.floor(Math.random() * 3)];
+  const wrap = $("#pet-wrap"), scene = $("#room-scene");
+  const rect = wrap.getBoundingClientRect(), sr = scene.getBoundingClientRect();
+  z.style.left = rect.left - sr.left + rect.width * 0.6 + "px";
+  z.style.top = rect.top - sr.top + rect.height * 0.1 + "px";
+  $("#fx-layer").append(z);
+  setTimeout(() => z.remove(), 2500);
+}
+
+function petSay(text, ms = 2200) {
+  pet.talking = true;
+  $("#pet-bubble").textContent = text;
+  clearTimeout(pet.sayT);
+  pet.sayT = setTimeout(() => { pet.talking = false; if (state.room) renderPet(); }, ms);
+}
+
+function petSchedule() {
+  clearTimeout(pet.timer);
+  pet.timer = setTimeout(petTick, 5000 + Math.random() * 5000);
+}
+
+// 每隔幾秒決定寵物要做什麼
+function petTick() {
+  petSchedule();
+  if (!state.room || document.hidden || !petCanAct()) return;
+  if ((pet.mode === "sit" || pet.mode === "sleep") && Date.now() < pet.until) return;
+  if (pet.mode === "walking") return;
+  const placed = furnitureOf(state.room).filter((f) => f.placed && FURNI_BY_ID[f.type]?.use);
+  const beds = placed.filter((f) => FURNI_BY_ID[f.type].use.pose === "sleep");
+  const seats = placed.filter((f) => FURNI_BY_ID[f.type].use.pose === "sit");
+  const hour = new Date().getHours();
+  const night = hour >= 22 || hour < 7;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const r = Math.random();
+  if (beds.length && (night ? r < 0.7 : r < 0.15)) return petUse(pick(beds), (night ? 90 : 30) * 1000 + Math.random() * 30000);
+  if (seats.length && r < 0.4) return petUse(pick(seats), 20000 + Math.random() * 20000);
+  petStandUp(false);
+  if (r < 0.8) { petWalkTo(12 + Math.random() * 76, 84 + Math.random() * 12); return; }
+  renderPet();
+  if (stageOf(state.room.level).id !== "egg") petSay(pick(speciesOf(state.room.species).voice));
+}
+
+function onPetTap() {
+  if (!state.room || editing) return;
+  const h = healthOf(state.room).id;
+  if (h === "dead") return;
+  if (pet.mode === "sleep") { petStandUp(); petSay("（被吵醒了）嗯…？"); return; }
+  const cv = $("#pet-canvas");
+  cv.classList.remove("eat"); void cv.offsetWidth; cv.classList.add("eat");
+  setTimeout(() => cv.classList.remove("eat"), 600);
+  const voice = speciesOf(state.room.species).voice;
+  if (stageOf(state.room.level).id === "egg") petSay("（蛋晃了一下）");
+  else petSay(h === "weak" ? "好餓…" : voice[Math.floor(Math.random() * voice.length)]);
 }
 
 // ---------------- 分頁 ----------------
@@ -685,9 +998,9 @@ function bind() {
   };
   $("#btn-create").onclick = (e) => run(e.target, async () => {
     const name = myName();
-    const pet = $("#setup-pet").value.trim();
-    if (!pet) throw new Error("幫寵物取個名字吧");
-    enterRoom(await state.backend.createRoom(pet, name));
+    const petName = $("#setup-pet").value.trim();
+    if (!petName) throw new Error("幫寵物取個名字吧");
+    enterRoom(await state.backend.createRoom(petName, name, state.setupSpecies));
   });
   $("#btn-join").onclick = (e) => run(e.target, async () => {
     const name = myName();
@@ -745,6 +1058,13 @@ function bind() {
     show("screen-setup");
   });
   $("#btn-edit").onclick = () => setEditing(true);
+  $$("#shop-tabs .chip").forEach((c) => (c.onclick = () => {
+    $$("#shop-tabs .chip").forEach((x) => x.classList.toggle("sel", x === c));
+    $$(".shop-sec").forEach((sec) => sec.classList.toggle("hidden", sec.id !== "sec-" + c.dataset.sec));
+  }));
+  $("#pet-wrap").classList.add("clickable");
+  $("#pet-wrap").addEventListener("click", onPetTap);
+  petSchedule();
   $("#btn-edit-done").onclick = () => setEditing(false);
   $("#btn-flip").onclick = (e) => run(e.target, async () => {
     const f = furnitureOf(state.room).find((x) => x.id === selectedId);
