@@ -1,0 +1,102 @@
+// ============================================================
+//  本機試玩模式：還沒設定 Firebase 時使用，資料存在 localStorage。
+//  介面跟 FirebaseBackend 一樣，方便先玩玩看。
+// ============================================================
+import { newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode } from "./game.js";
+
+const KEY = "pixelpet_demo_v1";
+const HOUR = 3600 * 1000;
+
+export class LocalBackend {
+  constructor() {
+    this.mode = "local";
+    this.listeners = new Set();
+    this.data = JSON.parse(localStorage.getItem(KEY) || "null") ||
+      { user: null, profile: null, rooms: {}, posts: {}, comments: {}, missionDone: {} };
+    this.user = this.data.user;
+  }
+  _save() {
+    try { localStorage.setItem(KEY, JSON.stringify(this.data)); }
+    catch { alert("本機空間滿了，試玩模式最多只能存大約 20 張照片。請設定 Firebase 或刪掉舊照片。"); }
+    this.listeners.forEach((fn) => fn());
+  }
+  _watch(fn) { fn(); this.listeners.add(fn); return () => this.listeners.delete(fn); }
+
+  onAuth(cb) { this._authCb = cb; setTimeout(() => cb(this.user)); }
+  async signInGoogle() { return this.signInGuest(); }
+  async signInGuest() {
+    this.user = this.data.user = { uid: "me", name: "", isAnon: true };
+    this._save(); this._authCb?.(this.user);
+  }
+  async signOut() { this.user = this.data.user = null; this._save(); this._authCb?.(null); }
+
+  async getProfile() { return this.data.profile; }
+  async saveProfile(p) { this.data.profile = { ...this.data.profile, ...p }; this._save(); }
+
+  async createRoom(petName, myName) {
+    const code = randomCode();
+    this.data.rooms[code] = newRoomData({ petName, uid: this.user.uid, name: myName });
+    this.data.posts[code] = [];
+    await this.saveProfile({ roomId: code, name: myName });
+    return code;
+  }
+  async joinRoom() { throw new Error("試玩模式不能加入好友房間，請先設定 Firebase"); }
+  async leaveRoom() { await this.saveProfile({ roomId: null }); }
+  async updateRoom(roomId, patch) { Object.assign(this.data.rooms[roomId], patch); this._save(); }
+  async setMyName(roomId, name) {
+    this.data.profile.name = name;
+    if (roomId) this.data.rooms[roomId].memberInfo[this.user.uid].name = name;
+    this._save();
+  }
+
+  watchRoom(roomId, cb) { return this._watch(() => { const r = this.data.rooms[roomId]; cb(r ? { id: roomId, ...r } : null); }); }
+  watchPosts(roomId, cb) { return this._watch(() => cb([...(this.data.posts[roomId] || [])].sort((a, b) => b.createdAt - a.createdAt))); }
+  watchComments(roomId, postId, cb) { return this._watch(() => cb(this.data.comments[postId] || [])); }
+
+  async getMissionDone() { return this.data.missionDone[todayKey()] || []; }
+
+  async feed(roomId, { dataUrl, caption, missionId, myName }) {
+    const room = this.data.rooms[roomId];
+    const date = todayKey();
+    const done = this.data.missionDone[date] || [];
+    const mission = !!missionId && missionsFor(roomId, date).some((m) => m.id === missionId) && !done.includes(missionId);
+    const { patch, result } = applyFeed(room, { uid: this.user.uid, mission });
+    Object.assign(room, patch);
+    if (mission) this.data.missionDone = { [date]: [...done, missionId] };
+    this.data.posts[roomId].push({
+      id: "p" + Date.now(), uid: this.user.uid, name: myName, caption: caption || "",
+      missionId: mission ? missionId : "", imageUrl: dataUrl, createdAt: Date.now(), likes: [], commentCount: 0,
+    });
+    this._save();
+    return result;
+  }
+
+  async revive(roomId) { Object.assign(this.data.rooms[roomId], applyRevive(this.data.rooms[roomId])); this._save(); }
+
+  async getImage(roomId, post) { return post.imageUrl; }
+  async toggleLike(roomId, post) {
+    const p = this.data.posts[roomId].find((x) => x.id === post.id);
+    const i = p.likes.indexOf(this.user.uid);
+    i >= 0 ? p.likes.splice(i, 1) : p.likes.push(this.user.uid);
+    this._save();
+  }
+  async addComment(roomId, postId, text, myName) {
+    (this.data.comments[postId] ||= []).push({ id: "c" + Date.now(), uid: this.user.uid, name: myName, text, createdAt: Date.now() });
+    this.data.posts[roomId].find((x) => x.id === postId).commentCount++;
+    this._save();
+  }
+  async deletePost(roomId, post) {
+    this.data.posts[roomId] = this.data.posts[roomId].filter((x) => x.id !== post.id);
+    delete this.data.comments[post.id];
+    this._save();
+  }
+
+  // 試玩專用：時光機，讓寵物「經過一天」，方便測試虛弱/墓碑
+  async timeTravel(roomId, hours = 24) {
+    const r = this.data.rooms[roomId];
+    r.lastFedAt -= hours * HOUR;
+    r.createdAt -= hours * HOUR;
+    this._save();
+    return healthOf(r);
+  }
+}

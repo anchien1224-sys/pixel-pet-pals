@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#16122a" />
+  <title>像素寵物屋</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='4' y='3' width='8' height='10' fill='%23ff8fb1'/><rect x='5' y='6' width='2' height='2' fill='%231a1423'/><rect x='9' y='6' width='2' height='2' fill='%231a1423'/></svg>" />
+</head>
+<body>
+<div id="app">
+
+  <!-- 載入中 -->
+  <section id="screen-loading" class="screen active">
+    <div class="center-box"><div class="loader"></div><p>載入中…</p></div>
+  </section>
+
+  <!-- 登入 -->
+  <section id="screen-login" class="screen">
+    <div class="center-box">
+      <canvas class="pet-canvas big bob" id="login-pet" width="192" height="192"></canvas>
+      <h1 class="logo">像素寵物屋</h1>
+      <p class="sub">跟好友一起拍照，養大同一隻寵物！</p>
+      <div id="inapp-warning" class="notice hidden">
+        你現在用的是 App 內建瀏覽器（例如 LINE），Google 登入可能會失敗。<br>
+        請點右上角「⋯」→「用預設瀏覽器開啟」，或使用下方的訪客登入。
+      </div>
+      <button class="btn primary wide" id="btn-google">用 Google 登入</button>
+      <button class="btn wide" id="btn-guest">訪客快速開始</button>
+      <p class="tiny" id="guest-hint">訪客帳號只存在這支手機，換手機或清除資料就找不回來囉。</p>
+      <p class="tiny warn hidden" id="demo-hint">⚠️ 尚未設定 Firebase，目前是「本機試玩模式」，不會跟好友同步。</p>
+    </div>
+  </section>
+
+  <!-- 建立 / 加入房間 -->
+  <section id="screen-setup" class="screen">
+    <div class="scroll pad">
+      <h2 class="title">歡迎！</h2>
+      <div class="panel">
+        <label class="label">你的暱稱</label>
+        <input id="setup-name" maxlength="12" placeholder="例如：小明" />
+      </div>
+      <div class="panel">
+        <h3>🥚 領養一顆新蛋</h3>
+        <label class="label">寵物名字</label>
+        <input id="setup-pet" maxlength="10" placeholder="例如：麻糬" />
+        <button class="btn primary wide" id="btn-create">建立房間</button>
+      </div>
+      <div class="panel">
+        <h3>🚪 加入好友的房間</h3>
+        <label class="label">房間代碼（6 碼）</label>
+        <input id="setup-code" maxlength="6" placeholder="ABC123" class="code-input" autocapitalize="characters" />
+        <button class="btn wide" id="btn-join">加入</button>
+      </div>
+      <button class="btn ghost wide" data-action="logout">登出</button>
+    </div>
+  </section>
+
+  <!-- 主畫面 -->
+  <section id="screen-main" class="screen">
+    <header class="topbar">
+      <div class="pet-title"><span id="top-name">—</span> <span class="lv" id="top-lv">Lv.1</span></div>
+      <div class="coins">🪙 <span id="top-coins">0</span></div>
+    </header>
+
+    <main class="views">
+      <!-- 寵物 -->
+      <div class="view active" id="view-pet">
+        <div class="scroll">
+          <div class="room-scene" id="room-scene">
+            <div class="window"></div>
+            <div class="bubble" id="pet-bubble">…</div>
+            <canvas class="pet-canvas big" id="pet-canvas" width="192" height="192"></canvas>
+            <div class="shadow"></div>
+            <div class="fx-layer" id="fx-layer"></div>
+          </div>
+          <div class="pad">
+            <div class="panel stats">
+              <div class="row"><span>階段</span><b id="st-stage">蛋</b></div>
+              <div class="row"><span>等級</span><b id="st-level">Lv.1</b></div>
+              <div class="xpbar"><div class="xpfill" id="st-xpfill"></div><span id="st-xptext">0 / 40</span></div>
+              <div class="row"><span>狀態</span><b id="st-health">吃飽飽！</b></div>
+              <div class="row"><span>上次餵食</span><b id="st-last">—</b></div>
+            </div>
+            <button class="btn primary wide big-btn" id="btn-feed">📷 拍照餵食</button>
+            <button class="btn danger wide big-btn hidden" id="btn-revive">✨ 花 50 金幣復活</button>
+            <p class="tiny center" id="feed-hint">每張照片 +10 經驗值，完成每日任務再 +5 經驗值、+10 金幣</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 動態牆 -->
+      <div class="view" id="view-feed">
+        <div class="scroll pad">
+          <div id="feed-list"></div>
+          <div class="empty hidden" id="feed-empty">還沒有照片，快去拍第一張餵寵物吧！</div>
+        </div>
+      </div>
+
+      <!-- 任務 -->
+      <div class="view" id="view-missions">
+        <div class="scroll pad">
+          <h2 class="title">📋 今日任務</h2>
+          <p class="tiny" id="mission-reset">—</p>
+          <div id="mission-list"></div>
+          <div class="panel rules">
+            <h3>📖 遊戲規則</h3>
+            <ul>
+              <li>上傳照片就能餵食寵物，每張 +10 經驗值</li>
+              <li>經驗值滿了會升級：Lv.1 蛋 → Lv.3 幼年 → Lv.6 成年</li>
+              <li>超過 3 天沒人餵，寵物會變虛弱</li>
+              <li>超過 7 天沒人餵，會變成墓碑，要花 50 金幣復活</li>
+              <li>每天 3 個任務，每完成一個（每人各自計算）全房間 +10 金幣</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 好友 / 設定 -->
+      <div class="view" id="view-friends">
+        <div class="scroll pad">
+          <div class="panel center">
+            <p class="label">房間代碼（給好友輸入）</p>
+            <div class="room-code" id="room-code">——————</div>
+            <div class="btn-row">
+              <button class="btn" id="btn-copy">複製代碼</button>
+              <button class="btn primary" id="btn-share">分享邀請連結</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>👥 成員 <span id="member-count"></span></h3>
+            <ul class="members" id="member-list"></ul>
+          </div>
+          <div class="panel">
+            <h3>⚙️ 設定</h3>
+            <label class="label">寵物名字</label>
+            <div class="inline"><input id="set-pet" maxlength="10" /><button class="btn" id="btn-set-pet">改名</button></div>
+            <label class="label">我的暱稱</label>
+            <div class="inline"><input id="set-name" maxlength="12" /><button class="btn" id="btn-set-name">儲存</button></div>
+          </div>
+          <div class="panel hidden" id="demo-tools">
+            <h3>🧪 試玩工具</h3>
+            <p class="tiny">只有本機試玩模式才有，用來測試寵物變虛弱/墓碑。</p>
+            <button class="btn wide" id="btn-timetravel">⏩ 讓時間快轉 1 天</button>
+          </div>
+          <button class="btn ghost wide" id="btn-leave">離開這個房間</button>
+          <button class="btn ghost wide" data-action="logout">登出</button>
+          <p class="tiny center" id="mode-text"></p>
+        </div>
+      </div>
+    </main>
+
+    <nav class="tabbar">
+      <button class="tab active" data-view="view-pet"><span>🐾</span>寵物</button>
+      <button class="tab" data-view="view-feed"><span>📷</span>動態<i class="dot hidden" id="feed-dot"></i></button>
+      <button class="tab" data-view="view-missions"><span>📋</span>任務<i class="badge hidden" id="mission-badge"></i></button>
+      <button class="tab" data-view="view-friends"><span>👥</span>好友</button>
+    </nav>
+  </section>
+
+  <!-- 餵食視窗 -->
+  <div class="modal" id="modal-feed">
+    <div class="modal-box">
+      <h3>餵食照片</h3>
+      <img id="feed-preview" alt="預覽" />
+      <label class="label">這張是哪個任務？</label>
+      <div class="chips" id="feed-missions"></div>
+      <label class="label">說點什麼（選填）</label>
+      <input id="feed-caption" maxlength="60" placeholder="今天的午餐超好吃！" />
+      <div class="btn-row">
+        <button class="btn" id="btn-feed-cancel">取消</button>
+        <button class="btn primary" id="btn-feed-go">餵食！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 升級視窗 -->
+  <div class="modal" id="modal-level">
+    <div class="modal-box center">
+      <h3 id="lv-title">升級了！</h3>
+      <canvas class="pet-canvas big bob" id="lv-canvas" width="192" height="192"></canvas>
+      <p id="lv-text"></p>
+      <button class="btn primary wide" id="btn-lv-ok">太棒了！</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <input type="file" id="photo-input" accept="image/*" hidden />
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

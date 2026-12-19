@@ -1,0 +1,197 @@
+// ============================================================
+//  Firebase 版資料層：登入、Firestore 即時同步、照片儲存
+// ============================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
+  signInAnonymously, signOut,
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy,
+  limit, onSnapshot, runTransaction, arrayUnion, arrayRemove, increment, writeBatch, deleteField,
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+import {
+  getStorage, ref as sRef, uploadBytes, getDownloadURL, deleteObject,
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-storage.js";
+import {
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
+} from "./game.js";
+
+export class FirebaseBackend {
+  constructor(config, photoMode) {
+    this.mode = "firebase";
+    this.photoMode = photoMode;
+    this.app = initializeApp(config);
+    this.auth = getAuth(this.app);
+    this.db = getFirestore(this.app);
+    this.storage = photoMode === "storage" ? getStorage(this.app) : null;
+    this.user = null;
+    this.imgCache = new Map();
+  }
+
+  // ---------- 登入 ----------
+  onAuth(cb) {
+    onAuthStateChanged(this.auth, (u) => {
+      this.user = u ? { uid: u.uid, name: u.displayName || "", isAnon: u.isAnonymous } : null;
+      cb(this.user);
+    });
+  }
+  async signInGoogle() { await signInWithPopup(this.auth, new GoogleAuthProvider()); }
+  async signInGuest() { await signInAnonymously(this.auth); }
+  async signOut() { await signOut(this.auth); }
+
+  // ---------- 使用者資料 ----------
+  async getProfile() {
+    const snap = await getDoc(doc(this.db, "users", this.user.uid));
+    return snap.exists() ? snap.data() : null;
+  }
+  async saveProfile(data) {
+    await setDoc(doc(this.db, "users", this.user.uid), data, { merge: true });
+  }
+
+  // ---------- 房間 ----------
+  async createRoom(petName, myName) {
+    let code;
+    for (let i = 0; i < 5; i++) {
+      code = randomCode();
+      if (!(await getDoc(doc(this.db, "rooms", code))).exists()) break;
+    }
+    await setDoc(doc(this.db, "rooms", code), newRoomData({ petName, uid: this.user.uid, name: myName }));
+    await this.saveProfile({ roomId: code, name: myName });
+    return code;
+  }
+
+  async joinRoom(code, myName) {
+    code = code.trim().toUpperCase();
+    const ref = doc(this.db, "rooms", code);
+    await runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error("找不到這個房間代碼");
+      const room = snap.data();
+      if (room.members.includes(this.user.uid)) return;
+      if (room.members.length >= MAX_MEMBERS) throw new Error(`房間已經滿了（最多 ${MAX_MEMBERS} 人）`);
+      tx.update(ref, {
+        members: arrayUnion(this.user.uid),
+        [`memberInfo.${this.user.uid}`]: { name: myName, joinedAt: Date.now() },
+      });
+    });
+    await this.saveProfile({ roomId: code, name: myName });
+    return code;
+  }
+
+  async leaveRoom(roomId) {
+    await updateDoc(doc(this.db, "rooms", roomId), {
+      members: arrayRemove(this.user.uid),
+      [`memberInfo.${this.user.uid}`]: deleteField(),
+    });
+    await this.saveProfile({ roomId: null });
+  }
+
+  async updateRoom(roomId, patch) {
+    await updateDoc(doc(this.db, "rooms", roomId), patch);
+  }
+
+  async setMyName(roomId, name) {
+    await this.saveProfile({ name });
+    if (roomId) await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.name`]: name });
+  }
+
+  watchRoom(roomId, cb, onError) {
+    return onSnapshot(doc(this.db, "rooms", roomId),
+      (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), onError);
+  }
+
+  watchPosts(roomId, cb, onError) {
+    const q = query(collection(this.db, "rooms", roomId, "posts"), orderBy("createdAt", "desc"), limit(50));
+    return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
+  }
+
+  watchComments(roomId, postId, cb) {
+    const q = query(collection(this.db, "rooms", roomId, "posts", postId, "comments"), orderBy("createdAt", "asc"));
+    return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
+  }
+
+  async getMissionDone(roomId) {
+    const snap = await getDoc(doc(this.db, "rooms", roomId, "missionDone", `${todayKey()}_${this.user.uid}`));
+    return snap.exists() ? snap.data().done || [] : [];
+  }
+
+  // ---------- 餵食（上傳照片 + 加經驗值）----------
+  async feed(roomId, { blob, dataUrl, caption, missionId, myName }) {
+    const uid = this.user.uid;
+    const roomRef = doc(this.db, "rooms", roomId);
+    const pre = await getDoc(roomRef);
+    if (healthOf(pre.data()).id === "dead") throw new Error("寵物變成墓碑了，要先復活才能餵食");
+
+    const postRef = doc(collection(this.db, "rooms", roomId, "posts"));
+    let imageUrl = "", storagePath = "";
+    if (this.photoMode === "storage") {
+      storagePath = `rooms/${roomId}/${uid}/${postRef.id}.jpg`;
+      const r = sRef(this.storage, storagePath);
+      await uploadBytes(r, blob, { contentType: "image/jpeg" });
+      imageUrl = await getDownloadURL(r);
+    } else {
+      await setDoc(doc(this.db, "rooms", roomId, "photos", postRef.id), { uid, data: dataUrl });
+    }
+
+    const date = todayKey();
+    const mdRef = doc(this.db, "rooms", roomId, "missionDone", `${date}_${uid}`);
+    return runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(roomRef);
+      const room = snap.data();
+      let mission = false, done = [];
+      if (missionId && missionsFor(roomId, date).some((m) => m.id === missionId)) {
+        const md = await tx.get(mdRef);
+        done = md.exists() ? md.data().done || [] : [];
+        mission = !done.includes(missionId);
+      }
+      const { patch, result } = applyFeed(room, { uid, mission });
+      tx.update(roomRef, patch);
+      if (mission) tx.set(mdRef, { uid, date, done: [...done, missionId] });
+      tx.set(postRef, {
+        uid, name: myName, caption: caption || "", missionId: mission ? missionId : "",
+        imageUrl, storagePath, createdAt: Date.now(), likes: [], commentCount: 0,
+      });
+      return result;
+    });
+  }
+
+  async revive(roomId) {
+    const ref = doc(this.db, "rooms", roomId);
+    await runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      tx.update(ref, applyRevive(snap.data()));
+    });
+  }
+
+  // ---------- 動態牆 ----------
+  async getImage(roomId, post) {
+    if (post.imageUrl) return post.imageUrl;
+    if (this.imgCache.has(post.id)) return this.imgCache.get(post.id);
+    const snap = await getDoc(doc(this.db, "rooms", roomId, "photos", post.id));
+    const url = snap.exists() ? snap.data().data : "";
+    this.imgCache.set(post.id, url);
+    return url;
+  }
+
+  async toggleLike(roomId, post) {
+    const liked = (post.likes || []).includes(this.user.uid);
+    await updateDoc(doc(this.db, "rooms", roomId, "posts", post.id), {
+      likes: liked ? arrayRemove(this.user.uid) : arrayUnion(this.user.uid),
+    });
+  }
+
+  async addComment(roomId, postId, text, myName) {
+    const batch = writeBatch(this.db);
+    const postRef = doc(this.db, "rooms", roomId, "posts", postId);
+    batch.set(doc(collection(postRef, "comments")), { uid: this.user.uid, name: myName, text, createdAt: Date.now() });
+    batch.update(postRef, { commentCount: increment(1) });
+    await batch.commit();
+  }
+
+  async deletePost(roomId, post) {
+    await deleteDoc(doc(this.db, "rooms", roomId, "posts", post.id));
+    if (post.storagePath) await deleteObject(sRef(this.storage || getStorage(this.app), post.storagePath)).catch(() => {});
+    else await deleteDoc(doc(this.db, "rooms", roomId, "photos", post.id)).catch(() => {});
+  }
+}

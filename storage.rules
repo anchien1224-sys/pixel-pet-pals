@@ -1,0 +1,20 @@
+rules_version = '2';
+// ============================================================
+//  Storage 安全規則（只有 PHOTO_MODE = "storage" 才需要）
+//  貼到 Firebase 主控台 → Storage → 規則 → 發布
+// ============================================================
+service firebase.storage {
+  match /b/{bucket}/o {
+    // 路徑：rooms/房間代碼/上傳者uid/照片.jpg
+    match /rooms/{roomId}/{uid}/{file} {
+      // 只有房間成員看得到
+      allow read: if request.auth != null
+        && request.auth.uid in firestore.get(/databases/(default)/documents/rooms/$(roomId)).data.members;
+      // 只能上傳到自己的資料夾、只能是圖片、最大 3MB
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size < 3 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
