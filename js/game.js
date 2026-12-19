@@ -220,3 +220,26 @@ export function applySetSpecies(room, species) {
   if (!SPECIES[species]) throw new Error("沒有這種寵物");
   return { species };
 }
+
+// ---------------- 小遊戲 ----------------
+export const GAME_DAILY_CAP = 50; // 每人每天從小遊戲最多賺幾金幣
+export const GAMES = {
+  blocks: { name: "方塊堆堆樂", better: "high", unit: "分" },
+  hoops:  { name: "投籃機",     better: "high", unit: "分" },
+  guess:  { name: "猜數字",     better: "low",  unit: "次猜中" },
+};
+
+// 結算小遊戲：發金幣（有每日上限）、更新房間最高紀錄
+// earnedToday = 這個人今天已經從小遊戲賺了多少
+export function applyGameReward(room, earnedToday, { gameId, score, coins, uid, name, now = Date.now() }) {
+  const meta = GAMES[gameId];
+  if (!meta) throw new Error("沒有這個遊戲");
+  const grant = Math.max(0, Math.min(Math.floor(coins), GAME_DAILY_CAP - earnedToday));
+  const patch = {};
+  if (grant > 0) patch.coins = room.coins + grant;
+  const best = room.games?.[gameId];
+  const valid = score != null && score > 0;
+  const record = valid && (!best || (meta.better === "high" ? score > best.score : score < best.score));
+  if (record) patch.games = { ...(room.games || {}), [gameId]: { score, uid, name, at: now } };
+  return { patch, earned: earnedToday + grant, result: { coins: grant, record, earnedToday: earnedToday + grant, capped: grant < Math.floor(coins) } };
+}

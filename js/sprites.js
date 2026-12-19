@@ -164,6 +164,115 @@ export const SPECIES = {
       ],
     },
   },
+  // ---------------- 白色花枝鼠 ----------------
+  rat: {
+    name: "花枝鼠",
+    desc: "白白胖胖、粉紅耳朵和長尾巴",
+    voice: ["吱吱！", "吱～", "（洗洗臉）", "（動動鼻子）"],
+    body: "W",
+    palette: {
+      W: "#fffaf2", // 白毛
+      w: "#e3dbe8", // 白毛陰影
+      P: "#ff9fb6", // 粉紅（耳朵、鼻子、手腳、尾巴）
+      p: "#ffd0dc", // 淺粉
+      E: "#5a0d24", // 深紅寶石色眼睛
+      S: "#ffb6c8", // 蛋上的粉紅斑點
+      g: "#b9b2c2", // 鬍鬚
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        "..KKK......KKK..",
+        ".KpPPK....KPPpK.",
+        ".KpPPKKKKKKPPpK.",
+        "..KKWWWWWWWWKK..",
+        ".KWWWWWWWWWWWWK.",
+        ".KWWHEWWWWHEWWK.",
+        ".KWWEEWWWWEEWWK.",
+        ".KwpWWWPPWWWpwK.",
+        "..KWWWWKKWWWWK..",
+        "..KwWWWWWWWWwK..",
+        "..KwWWWWWWWWwK..",
+        "..KPPKwwwwKPPKPK",
+        "...KKKKKKKKKKPK.",
+        "............KK..",
+      ],
+      adult: [
+        ".KKK........KKK.",
+        "KpPPK......KPPpK",
+        "KpPPPK....KPPPpK",
+        "KpPPKKKKKKKKPPpK",
+        ".KKWWWWWWWWWWKK.",
+        ".KWWWWWWWWWWWWK.",
+        "KWWWHEWWWWHEWWWK",
+        "KWWWEEWWWWEEWWWK",
+        "KWWpWWWWWWWWpWWK",
+        ".KWWWWWPPWWWWWK.",
+        "ggKWWWWKKWWWWKgg",
+        "..KwWWWWWWWWwK..",
+        ".KwWWWWWWWWWWwK.",
+        ".KwWWWWWWWWWWwK.",
+        ".KPPKwwwwwwKPPKP",
+        "..KKKKKKKKKKKKP.",
+      ],
+    },
+  },
+
+  // ---------------- 綠色史萊姆 ----------------
+  slime: {
+    name: "史萊姆",
+    desc: "綠色果凍，軟Q會彈跳",
+    voice: ["噗啾～", "啵！", "（晃來晃去）", "黏黏～"],
+    body: "L",
+    palette: {
+      L: "#6fd66b", // 綠
+      l: "#c4f7b0", // 亮部
+      Q: "#3a9a4a", // 暗部
+      C: "#ff8fb1", // 腮紅
+      S: "#8fe08a", // 蛋上的綠色斑點
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        "................",
+        "................",
+        ".......KK.......",
+        "......KllK......",
+        ".....KlLLLK.....",
+        "....KlLLLLLK....",
+        "...KlLLLLLLLK...",
+        "..KlLEHLLEHLLK..",
+        "..KLLEELLEELLK..",
+        ".KLLCLLKKLLCLLK.",
+        ".KQLLLLLLLLLLQK.",
+        ".KQQLLLLLLLLQQK.",
+        "..KKKKKKKKKKKK..",
+        "................",
+      ],
+      adult: [
+        "................",
+        ".......KK.......",
+        "......KllK......",
+        ".....KlllLK.....",
+        "....KlllLLLK....",
+        "...KllLLLLLLK...",
+        "..KlLLLLLLLLLK..",
+        ".KlLEEHLLEEHLLK.",
+        ".KLLEEELLEEELLK.",
+        "KLLLEEELLEEELLLK",
+        "KLLCCLLKKLLCCLLK",
+        "KLLLLLLLLLLLLlLK",
+        "KQLLlLLLLLLLLLQK",
+        "KQQLLLLLLLLLLQQK",
+        ".KQQQLLLLLLQQQK.",
+        "..KKKKKKKKKKKK..",
+      ],
+    },
+  },
 };
 
 export const SPECIES_IDS = Object.keys(SPECIES);

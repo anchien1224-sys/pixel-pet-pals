@@ -3,7 +3,7 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applySetSpecies,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applySetSpecies, applyGameReward,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
@@ -93,6 +93,16 @@ export class LocalBackend {
   async buyDecor(roomId, id) { this._roomOp(roomId, (r) => applyBuyDecor(r, id)); }
   async setDecor(roomId, id) { this._roomOp(roomId, (r) => applySetDecor(r, id)); }
   async setSpecies(roomId, sp) { this._roomOp(roomId, (r) => applySetSpecies(r, sp)); }
+
+  async getGameCoins() { return (this.data.gameCoins || {})[todayKey()] || 0; }
+  async claimGame(roomId, { gameId, score, coins, myName }) {
+    const room = this.data.rooms[roomId];
+    const { patch, earned, result } = applyGameReward(room, await this.getGameCoins(), { gameId, score, coins, uid: this.user.uid, name: myName });
+    Object.assign(room, patch);
+    this.data.gameCoins = { [todayKey()]: earned };
+    this._save();
+    return result;
+  }
 
   async getImage(roomId, post) { return post.imageUrl; }
   async toggleLike(roomId, post) {

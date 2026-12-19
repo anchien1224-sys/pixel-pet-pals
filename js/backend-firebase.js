@@ -15,7 +15,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-storage.js";
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
-  applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applySetSpecies,
+  applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applySetSpecies, applyGameReward,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -148,7 +148,7 @@ export class FirebaseBackend {
       }
       const { patch, result } = applyFeed(room, { uid, mission });
       tx.update(roomRef, patch);
-      if (mission) tx.set(mdRef, { uid, date, done: [...done, missionId] });
+      if (mission) tx.set(mdRef, { uid, date, done: [...done, missionId] }, { merge: true }); // merge：保留小遊戲的 gameCoins
       tx.set(postRef, {
         uid, name: myName, caption: caption || "", missionId: mission ? missionId : "",
         imageUrl, storagePath, createdAt: Date.now(), likes: [], commentCount: 0,
@@ -195,6 +195,27 @@ export class FirebaseBackend {
   buyDecor(roomId, id) { return this._roomTx(roomId, (r) => applyBuyDecor(r, id)); }
   setDecor(roomId, id) { return this._roomTx(roomId, (r) => applySetDecor(r, id)); }
   setSpecies(roomId, sp) { return this._roomTx(roomId, (r) => applySetSpecies(r, sp)); }
+
+  // ---------- 小遊戲 ----------
+  async getGameCoins(roomId) {
+    const snap = await getDoc(doc(this.db, "rooms", roomId, "missionDone", `${todayKey()}_${this.user.uid}`));
+    return snap.exists() ? snap.data().gameCoins || 0 : 0;
+  }
+
+  async claimGame(roomId, { gameId, score, coins, myName }) {
+    const uid = this.user.uid, date = todayKey();
+    const roomRef = doc(this.db, "rooms", roomId);
+    const mdRef = doc(this.db, "rooms", roomId, "missionDone", `${date}_${uid}`);
+    return runTransaction(this.db, async (tx) => {
+      const room = (await tx.get(roomRef)).data();
+      const md = await tx.get(mdRef);
+      const mdData = md.exists() ? md.data() : { uid, date, done: [] };
+      const { patch, earned, result } = applyGameReward(room, mdData.gameCoins || 0, { gameId, score, coins, uid, name: myName });
+      if (Object.keys(patch).length) tx.update(roomRef, patch);
+      tx.set(mdRef, { ...mdData, gameCoins: earned });
+      return result;
+    });
+  }
 
   // ---------- 動態牆 ----------
   async getImage(roomId, post) {

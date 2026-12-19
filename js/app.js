@@ -9,6 +9,10 @@ import {
 } from "./game.js";
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
 import { WALLS, FLOORS, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
+import { GAMES, GAME_DAILY_CAP } from "./game.js";
+import * as blocksGame from "./games/blocks.js";
+import * as hoopsGame from "./games/hoops.js";
+import * as guessGame from "./games/guess.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -91,6 +95,7 @@ function cleanup() {
   $("#furni-layer").innerHTML = "";
   furniEls.clear();
   petReset();
+  closeGame();
 }
 
 function show(id) {
@@ -118,6 +123,7 @@ function enterRoom(roomId) {
   }, (e) => { onErr(e); show("screen-setup"); }));
   state.unsub.push(state.backend.watchPosts(roomId, (posts) => { state.posts = posts; renderFeed(); }, onErr));
   loadMissionDone();
+  loadGameCoins();
 }
 
 async function loadMissionDone() {
@@ -131,6 +137,7 @@ function renderRoom(prev) {
   $("#top-lv").textContent = "Lv." + r.level;
   $("#top-coins").textContent = r.coins;
   renderDecor();
+  renderGames();
   renderPet();
   renderMembers();
   renderFurniture();
@@ -945,6 +952,115 @@ function onPetTap() {
   else petSay(h === "weak" ? "好餓…" : voice[Math.floor(Math.random() * voice.length)]);
 }
 
+// ---------------- 小遊戲 ----------------
+const GAME_MODULES = { blocks: blocksGame, hoops: hoopsGame, guess: guessGame };
+const GAME_ICONS = { blocks: "🧱", hoops: "🏀", guess: "🔢" };
+let gameRun = null, gameId = null, gameCoinsToday = 0;
+
+async function loadGameCoins() {
+  try { gameCoinsToday = await state.backend.getGameCoins(state.roomId); } catch { gameCoinsToday = 0; }
+  renderGames();
+}
+
+function bestText(id, rec) {
+  if (!rec) return "還沒有紀錄";
+  return id === "guess" ? `${rec.score} 次猜中` : `${rec.score} 分`;
+}
+
+function renderGames() {
+  if (!state.room) return;
+  $("#game-cap").textContent = GAME_DAILY_CAP;
+  $("#game-today-fill").style.width = Math.min(100, (gameCoinsToday / GAME_DAILY_CAP) * 100) + "%";
+  $("#game-today-text").textContent = `${gameCoinsToday} / ${GAME_DAILY_CAP} 🪙`;
+  const list = $("#game-list");
+  if (!list.children.length) {
+    Object.values(GAME_MODULES).forEach(({ info }) => {
+      const card = document.createElement("div");
+      card.className = "panel game-card";
+      card.dataset.id = info.id;
+      card.innerHTML = `<div class="gicon">${GAME_ICONS[info.id]}</div>
+        <div class="ginfo"><b></b><p></p><div class="grec"></div><div class="tiny gmine"></div></div>
+        <button class="btn primary">開始</button>`;
+      card.querySelector("b").textContent = info.name;
+      card.querySelector("p").textContent = info.desc;
+      card.querySelector(".btn").onclick = () => openGame(info.id);
+      list.append(card);
+    });
+  }
+  list.querySelectorAll(".game-card").forEach((card) => {
+    const id = card.dataset.id;
+    const rec = state.room.games?.[id];
+    card.querySelector(".grec").textContent = `🏆 房間紀錄：${rec ? `${rec.name}・${bestText(id, rec)}` : "還沒有人玩過"}`;
+    const mine = store("pp_best_" + id);
+    card.querySelector(".gmine").textContent = mine ? `我的最佳：${bestText(id, { score: Number(mine) })}` : "";
+  });
+}
+
+function makePetCanvas(size = 192) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = size;
+  cv.className = "pet-canvas";
+  const r = state.room, h = healthOf(r).id;
+  drawSprite(cv, h === "dead" ? "dead" : stageOf(r.level).id, { species: r.species, weak: h === "weak" });
+  return cv;
+}
+
+function openGame(id) {
+  gameRun?.destroy();
+  gameId = id;
+  const mod = GAME_MODULES[id];
+  $("#game-title").textContent = mod.info.name;
+  $("#game-result").classList.remove("open");
+  $("#game-overlay").classList.add("open");
+  const body = $("#game-body");
+  body.innerHTML = "";
+  const label = id === "guess" ? "猜了" : "分數";
+  gameRun = mod.start(body, {
+    onScore: (n) => ($(".game-score").innerHTML = `${label} <b id="game-score">${n}${id === "guess" ? " 次" : ""}</b>`),
+    onEnd: (r) => setTimeout(() => endGame(r), 500),
+    petCanvas: makePetCanvas(64),
+    petName: state.room.petName,
+  });
+}
+
+async function endGame({ score, coins, text }) {
+  if (!state.room) return;
+  const id = gameId, meta = GAMES[id];
+  let res = { coins: 0, record: false, earnedToday: gameCoinsToday, capped: false };
+  try {
+    res = await state.backend.claimGame(state.roomId, { gameId: id, score, coins, myName: state.profile.name });
+    gameCoinsToday = res.earnedToday;
+  } catch (e) { toastErr(e); }
+  // 個人最佳（存在這台裝置）
+  if (score) {
+    const prev = Number(store("pp_best_" + id) || 0);
+    if (!prev || (meta.better === "high" ? score > prev : score < prev)) store("pp_best_" + id, score);
+  }
+  const good = coins >= (GAME_MODULES[id].info.maxCoins / 2);
+  const pet = makePetCanvas();
+  $("#gr-pet").replaceWith(Object.assign(pet, { id: "gr-pet" }));
+  pet.classList.add(good ? "bob" : "x");
+  const voice = speciesOf(state.room.species).voice;
+  $("#gr-bubble").textContent = good ? `好厲害！${voice[0]}` : coins > 1 ? "不錯喔～再一次！" : "下次加油～";
+  $("#gr-title").textContent = res.record ? "🏆 新紀錄！" : "遊戲結束";
+  $("#gr-text").textContent = text;
+  $("#gr-coins").textContent = res.coins ? `+${res.coins} 🪙（存進房間）` : "沒有賺到金幣";
+  $("#gr-record").textContent = [
+    res.record ? `刷新了房間的「${meta.name}」紀錄！` : "",
+    res.capped ? `今天的小遊戲金幣已經到上限（${GAME_DAILY_CAP}）了，明天再來賺吧！` : `今天已賺 ${res.earnedToday} / ${GAME_DAILY_CAP}`,
+  ].filter(Boolean).join("　");
+  $("#game-result").classList.add("open");
+  renderGames();
+}
+
+function closeGame() {
+  gameRun?.destroy();
+  gameRun = null;
+  $("#game-overlay").classList.remove("open");
+  $("#game-result").classList.remove("open");
+  $("#game-body").innerHTML = "";
+}
+
 // ---------------- 分頁 ----------------
 function switchView(id) {
   if (id !== "view-pet") setEditing(false);
@@ -1058,6 +1174,12 @@ function bind() {
     show("screen-setup");
   });
   $("#btn-edit").onclick = () => setEditing(true);
+  $("#btn-game-close").onclick = async () => {
+    if (gameRun && !$("#game-result").classList.contains("open") && !(await ask("要離開遊戲嗎？這局不會算分喔。", "離開"))) return;
+    closeGame();
+  };
+  $("#btn-gr-back").onclick = closeGame;
+  $("#btn-gr-again").onclick = () => openGame(gameId);
   $$("#shop-tabs .chip").forEach((c) => (c.onclick = () => {
     $$("#shop-tabs .chip").forEach((x) => x.classList.toggle("sel", x === c));
     $$(".shop-sec").forEach((sec) => sec.classList.toggle("hidden", sec.id !== "sec-" + c.dataset.sec));

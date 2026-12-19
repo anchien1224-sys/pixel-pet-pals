@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#16122a" />
   <title>像素寵物屋</title>
-  <meta name="claude:search" content="A cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob or a black Shiba Inu) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, a pet that walks, sits and sleeps on furniture, and a photo feed with likes and comments, in a dark retro style." />
+  <meta name="claude:search" content="A cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob, a black Shiba Inu, a white fancy rat or a green slime) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, a pet that walks, sits and sleeps on furniture, mini games (falling blocks, a basketball arcade and a number-guessing game) that earn coins, and a photo feed with likes and comments, in a dark retro style." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
@@ -137,6 +137,16 @@
         </div>
       </div>
 
+      <!-- 小遊戲 -->
+      <div class="view" id="view-games">
+        <div class="scroll pad">
+          <h2 class="title">🎮 小遊戲</h2>
+          <p class="tiny">玩遊戲賺的金幣會存進房間。每人每天最多從小遊戲賺 <b id="game-cap">50</b> 金幣。</p>
+          <div class="game-today"><span>今天已賺</span><div class="xpbar"><div class="xpfill" id="game-today-fill"></div><span id="game-today-text">0 / 50</span></div></div>
+          <div id="game-list"></div>
+        </div>
+      </div>
+
       <!-- 商店 -->
       <div class="view" id="view-shop">
         <div class="scroll pad">
@@ -208,6 +218,7 @@
       <button class="tab active" data-view="view-pet"><span>🐾</span>寵物</button>
       <button class="tab" data-view="view-feed"><span>📷</span>動態<i class="dot hidden" id="feed-dot"></i></button>
       <button class="tab" data-view="view-missions"><span>📋</span>任務<i class="badge hidden" id="mission-badge"></i></button>
+      <button class="tab" data-view="view-games"><span>🎮</span>遊戲</button>
       <button class="tab" data-view="view-shop"><span>🛒</span>商店</button>
       <button class="tab" data-view="view-friends"><span>👥</span>好友</button>
     </nav>
@@ -236,6 +247,29 @@
       <canvas class="pet-canvas big bob" id="lv-canvas" width="192" height="192"></canvas>
       <p id="lv-text"></p>
       <button class="btn primary wide" id="btn-lv-ok">太棒了！</button>
+    </div>
+  </div>
+
+  <!-- 小遊戲畫面 -->
+  <div class="game-overlay" id="game-overlay">
+    <div class="game-top">
+      <button class="btn" id="btn-game-close">✕</button>
+      <b id="game-title">遊戲</b>
+      <span class="game-score">分數 <b id="game-score">0</b></span>
+    </div>
+    <div class="game-body" id="game-body"></div>
+    <div class="game-result" id="game-result">
+      <div class="modal-box center">
+        <h3 id="gr-title">遊戲結束</h3>
+        <div class="gr-pet"><div class="bubble" id="gr-bubble"></div><canvas class="pet-canvas" id="gr-pet" width="192" height="192"></canvas></div>
+        <p id="gr-text"></p>
+        <p class="gr-coins" id="gr-coins"></p>
+        <p class="tiny" id="gr-record"></p>
+        <div class="btn-row">
+          <button class="btn" id="btn-gr-back">回到遊戲列表</button>
+          <button class="btn primary" id="btn-gr-again">再玩一次</button>
+        </div>
+      </div>
     </div>
   </div>
 
