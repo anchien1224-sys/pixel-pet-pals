@@ -10,10 +10,27 @@ import {
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 
+// localStorage 有時候會被瀏覽器禁用，包起來比較安全
+function store(key, val) {
+  try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch { return null; }
+}
+
+// 像素風確認視窗（取代瀏覽器的 confirm）
+function ask(text, yes = "確定") {
+  return new Promise((resolve) => {
+    $("#ask-text").textContent = text;
+    $("#btn-ask-yes").textContent = yes;
+    $("#modal-ask").classList.add("open");
+    const done = (v) => { $("#modal-ask").classList.remove("open"); resolve(v); };
+    $("#btn-ask-yes").onclick = () => done(true);
+    $("#btn-ask-no").onclick = () => done(false);
+  });
+}
+
 const state = {
   backend: null, user: null, profile: null, roomId: null, room: null,
   posts: [], missionDone: [], unsub: [], pendingPhoto: null, pendingMission: "",
-  commentUnsub: new Map(), lastSeenPost: Number(localStorage.getItem("pp_lastSeen") || 0),
+  commentUnsub: new Map(), lastSeenPost: Number(store("pp_lastSeen") || 0),
 };
 
 // ---------------- 啟動 ----------------
@@ -308,7 +325,7 @@ function renderFeed() {
 
 function markFeedSeen() {
   state.lastSeenPost = state.posts[0]?.createdAt || state.lastSeenPost;
-  localStorage.setItem("pp_lastSeen", state.lastSeenPost);
+  store("pp_lastSeen", state.lastSeenPost);
   $("#feed-dot").classList.add("hidden");
 }
 
@@ -352,8 +369,8 @@ function buildPost(p) {
     if (!cur.likes?.includes(state.user.uid)) state.backend.toggleLike(state.roomId, cur).catch(toastErr);
   };
   el.querySelector(".cmt").onclick = () => toggleComments(el, p.id);
-  el.querySelector(".del")?.addEventListener("click", () => {
-    if (confirm("確定要刪除這張照片嗎？（寵物的經驗值不會扣掉）")) state.backend.deletePost(state.roomId, p).catch(toastErr);
+  el.querySelector(".del")?.addEventListener("click", async () => {
+    if (await ask("確定要刪除這張照片嗎？（寵物的經驗值不會扣掉）", "刪除")) state.backend.deletePost(state.roomId, p).catch(toastErr);
   });
   el.querySelector(".comment-form").onsubmit = async (e) => {
     e.preventDefault();
@@ -508,7 +525,7 @@ function bind() {
   $("#btn-lv-ok").onclick = () => $("#modal-level").classList.remove("open");
   $("#btn-revive").onclick = (e) => run(e.target, async () => {
     if (state.room.coins < REVIVE_COST) throw new Error(`金幣不夠，需要 ${REVIVE_COST} 金幣（完成每日任務可以賺）`);
-    if (!confirm(`要花 ${REVIVE_COST} 金幣讓 ${state.room.petName} 復活嗎？（等級保留，經驗值歸零）`)) return;
+    if (!(await ask(`要花 ${REVIVE_COST} 金幣讓 ${state.room.petName} 復活嗎？（等級保留，經驗值歸零）`, "復活！"))) return;
     await state.backend.revive(state.roomId);
     toast(`${state.room.petName} 復活了！`);
   });
@@ -520,8 +537,12 @@ function bind() {
   $("#btn-share").onclick = async () => {
     const url = `${location.origin}${location.pathname}?join=${state.roomId}&openExternalBrowser=1`;
     const text = `來跟我一起養「${state.room.petName}」！房間代碼：${state.roomId}`;
-    if (navigator.share) navigator.share({ title: "像素寵物屋", text, url }).catch(() => {});
-    else { await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => {}); toast("邀請連結已複製"); }
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("邀請連結已複製，貼給好友吧！"); }
+      catch { toast("房間代碼：" + state.roomId); }
+    };
+    if (navigator.share) navigator.share({ title: "像素寵物屋", text, url }).catch((e) => { if (e.name !== "AbortError") copy(); });
+    else copy();
   };
   $("#btn-set-pet").onclick = (e) => run(e.target, async () => {
     const n = $("#set-pet").value.trim();
@@ -537,7 +558,7 @@ function bind() {
     toast("暱稱已更新");
   });
   $("#btn-leave").onclick = (e) => run(e.target, async () => {
-    if (!confirm("確定要離開這個房間嗎？之後可以用代碼再加回來。")) return;
+    if (!(await ask("確定要離開這個房間嗎？之後可以用代碼再加回來。", "離開"))) return;
     const id = state.roomId;
     cleanup();
     await state.backend.leaveRoom(id);

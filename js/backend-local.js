@@ -11,13 +11,14 @@ export class LocalBackend {
   constructor() {
     this.mode = "local";
     this.listeners = new Set();
-    this.data = JSON.parse(localStorage.getItem(KEY) || "null") ||
-      { user: null, profile: null, rooms: {}, posts: {}, comments: {}, missionDone: {} };
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
+    this.data = saved || { user: null, profile: null, rooms: {}, posts: {}, comments: {}, missionDone: {} };
     this.user = this.data.user;
   }
   _save() {
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); }
-    catch { alert("本機空間滿了，試玩模式最多只能存大約 20 張照片。請設定 Firebase 或刪掉舊照片。"); }
+    catch { console.warn("本機空間滿了，試玩模式大約只能存 20 張照片"); }
     this.listeners.forEach((fn) => fn());
   }
   _watch(fn) { fn(); this.listeners.add(fn); return () => this.listeners.delete(fn); }
