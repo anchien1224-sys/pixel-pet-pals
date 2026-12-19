@@ -2,7 +2,9 @@
 //  本機試玩模式：還沒設定 Firebase 時使用，資料存在 localStorage。
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
-import { newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode } from "./game.js";
+import {
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch,
+} from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
 const HOUR = 3600 * 1000;
@@ -73,6 +75,19 @@ export class LocalBackend {
   }
 
   async revive(roomId) { Object.assign(this.data.rooms[roomId], applyRevive(this.data.rooms[roomId])); this._save(); }
+
+  async buyFurniture(roomId, type) {
+    const room = this.data.rooms[roomId];
+    const { patch, item } = applyBuy(room, { type, uid: this.user.uid, id: randomCode(8) });
+    Object.assign(room, patch);
+    this._save();
+    return item;
+  }
+  async updateFurniture(roomId, itemId, patch) {
+    const room = this.data.rooms[roomId];
+    Object.assign(room, applyFurniturePatch(room, itemId, patch));
+    this._save();
+  }
 
   async getImage(roomId, post) { return post.imageUrl; }
   async toggleLike(roomId, post) {

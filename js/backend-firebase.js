@@ -15,6 +15,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-storage.js";
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
+  applyBuy, applyFurniturePatch,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -161,6 +162,25 @@ export class FirebaseBackend {
     await runTransaction(this.db, async (tx) => {
       const snap = await tx.get(ref);
       tx.update(ref, applyRevive(snap.data()));
+    });
+  }
+
+  // ---------- 家具 ----------
+  async buyFurniture(roomId, type) {
+    const ref = doc(this.db, "rooms", roomId);
+    return runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      const { patch, item } = applyBuy(snap.data(), { type, uid: this.user.uid, id: randomCode(8) });
+      tx.update(ref, patch);
+      return item;
+    });
+  }
+
+  async updateFurniture(roomId, itemId, patch) {
+    const ref = doc(this.db, "rooms", roomId);
+    await runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      tx.update(ref, applyFurniturePatch(snap.data(), itemId, patch));
     });
   }
 

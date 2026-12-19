@@ -5,7 +5,9 @@ import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite } from "./sprites.js";
 import {
   xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS,
+  furnitureOf, clampPos as clampPosLocal,
 } from "./game.js";
+import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture } from "./furniture.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -82,6 +84,10 @@ function cleanup() {
   state.commentUnsub.clear();
   state.room = null; state.roomId = null; state.posts = [];
   $("#feed-list").innerHTML = "";
+  postEls.clear();
+  setEditing(false);
+  $("#furni-layer").innerHTML = "";
+  furniEls.clear();
 }
 
 function show(id) {
@@ -123,6 +129,8 @@ function renderRoom(prev) {
   $("#top-coins").textContent = r.coins;
   renderPet();
   renderMembers();
+  renderFurniture();
+  renderShop();
   if (document.activeElement !== $("#set-pet")) $("#set-pet").value = r.petName;
   $("#set-name").value = state.profile.name;
   $("#room-code").textContent = r.id;
@@ -453,8 +461,180 @@ function renderMissions() {
   state.missionDay = todayKey();
 }
 
+
+// ---------------- 房間家具 ----------------
+const furniEls = new Map();
+let editing = false, selectedId = null, drag = null;
+
+// 依房間寬度決定 1 個像素格 = 幾 px（寵物和家具用同一個比例）
+function pixelUnit() {
+  const w = $("#room-scene").clientWidth || 390;
+  return Math.max(5, Math.min(8, Math.floor(w / 56)));
+}
+
+function renderFurniture() {
+  if (!state.room) return;
+  const u = pixelUnit();
+  $("#room-scene").style.setProperty("--u", u + "px");
+  const placed = furnitureOf(state.room).filter((f) => f.placed && FURNI_BY_ID[f.type]);
+  const ids = new Set(placed.map((f) => f.id));
+  for (const [id, el] of furniEls) if (!ids.has(id)) { el.remove(); furniEls.delete(id); }
+  if (selectedId && !ids.has(selectedId)) selectFurni(null);
+  placed.forEach((f) => {
+    let el = furniEls.get(f.id);
+    if (!el) {
+      el = document.createElement("canvas");
+      el.className = "furni";
+      el.dataset.id = f.id;
+      drawFurniture(el, f.type);
+      el.addEventListener("pointerdown", onFurniDown);
+      $("#furni-layer").append(el);
+      furniEls.set(f.id, el);
+    }
+    const { w, h } = furniSize(f.type);
+    el.style.width = w * u + "px";
+    el.style.height = h * u + "px";
+    el.classList.toggle("flip", !!f.flip);
+    el.classList.toggle("sel", f.id === selectedId);
+    if (drag?.id === f.id) return; // 正在拖的那件不要被同步蓋掉
+    placeFurni(el, f.type, f.x, f.y);
+  });
+}
+
+function placeFurni(el, type, x, y) {
+  el.style.left = x + "%";
+  el.style.top = y + "%";
+  const layer = FURNI_BY_ID[type].layer;
+  el.style.zIndex = layer === "wall" ? 1 : layer === "rug" ? 2 : Math.round(y);
+}
+
+function setEditing(on) {
+  editing = on;
+  $("#room-scene").classList.toggle("editing", on);
+  $("#edit-bar").classList.toggle("hidden", !on);
+  if (!on) selectFurni(null);
+  else if (!furnitureOf(state.room || {}).some((f) => f.placed)) $("#edit-hint").textContent = "房間還沒有家具，去商店逛逛吧！";
+  else $("#edit-hint").textContent = "點一下家具選取，拖曳可以移動位置";
+}
+
+function selectFurni(id) {
+  selectedId = id;
+  furniEls.forEach((el, fid) => el.classList.toggle("sel", fid === id));
+  $("#btn-flip").disabled = !id;
+  $("#btn-store").disabled = !id;
+  if (id) {
+    const f = furnitureOf(state.room).find((x) => x.id === id);
+    const by = state.room.memberInfo[f.by]?.name;
+    $("#edit-hint").textContent = `選取：${FURNI_BY_ID[f.type].name}${by ? `（${by} 買的）` : ""}`;
+  }
+}
+
+function onFurniDown(e) {
+  if (!editing) return;
+  e.preventDefault();
+  const el = e.currentTarget;
+  const id = el.dataset.id;
+  const f = furnitureOf(state.room).find((x) => x.id === id);
+  if (!f) return;
+  selectFurni(id);
+  const rect = $("#room-scene").getBoundingClientRect();
+  drag = { id, el, type: f.type, rect, startX: e.clientX, startY: e.clientY, x0: f.x, y0: f.y, x: f.x, y: f.y, moved: false };
+  el.setPointerCapture(e.pointerId);
+  el.classList.add("dragging");
+  el.onpointermove = (ev) => {
+    const dx = ((ev.clientX - drag.startX) / drag.rect.width) * 100;
+    const dy = ((ev.clientY - drag.startY) / drag.rect.height) * 100;
+    if (Math.abs(ev.clientX - drag.startX) + Math.abs(ev.clientY - drag.startY) > 3) drag.moved = true;
+    const p = clampPosLocal(drag.type, drag.x0 + dx, drag.y0 + dy);
+    drag.x = p.x; drag.y = p.y;
+    placeFurni(el, drag.type, p.x, p.y);
+  };
+  el.onpointerup = el.onpointercancel = async () => {
+    el.onpointermove = el.onpointerup = el.onpointercancel = null;
+    el.classList.remove("dragging");
+    const d = drag;
+    drag = null;
+    if (!d.moved) return;
+    try { await state.backend.updateFurniture(state.roomId, d.id, { x: d.x, y: d.y }); }
+    catch (err) { toastErr(err); renderFurniture(); }
+  };
+}
+
+async function buyFurni(type, btn) {
+  const f = FURNI_BY_ID[type];
+  if (state.room.coins < f.price) return toast(`金幣不夠，還差 ${f.price - state.room.coins} 金幣`);
+  if (!(await ask(`要花 ${f.price} 金幣買「${f.name}」嗎？`, "買！"))) return;
+  btn.disabled = true;
+  try {
+    const item = await state.backend.buyFurniture(state.roomId, type);
+    switchView("view-pet");
+    setEditing(true);
+    renderFurniture();
+    selectFurni(item.id);
+    toast(`買到 ${f.name} 了！拖曳把它擺到喜歡的位置`);
+  } catch (e) { toastErr(e); }
+  finally { btn.disabled = false; }
+}
+
+function renderShop() {
+  if (!state.room) return;
+  const room = state.room;
+  $("#shop-coins").textContent = room.coins;
+  const owned = {};
+  furnitureOf(room).forEach((f) => (owned[f.type] = (owned[f.type] || 0) + 1));
+  const grid = $("#shop-grid");
+  if (!grid.children.length) {
+    FURNITURE.forEach((f) => {
+      const card = document.createElement("div");
+      card.className = "shop-item";
+      card.dataset.type = f.id;
+      card.innerHTML = `<div class="shop-thumb"></div><b></b><div class="price">🪙 ${f.price}</div><div class="owned"></div><button class="btn primary">購買</button>`;
+      const cv = document.createElement("canvas");
+      drawFurniture(cv, f.id);
+      const { w, h } = furniSize(f.id);
+      const scale = Math.max(1, Math.floor(Math.min(120 / w, 80 / h)));
+      cv.style.width = w * scale + "px"; cv.style.height = h * scale + "px";
+      card.querySelector(".shop-thumb").append(cv);
+      card.querySelector("b").textContent = f.name;
+      const btn = card.querySelector(".btn");
+      btn.onclick = () => buyFurni(f.id, btn);
+      grid.append(card);
+    });
+  }
+  grid.querySelectorAll(".shop-item").forEach((card) => {
+    const f = FURNI_BY_ID[card.dataset.type];
+    const n = owned[f.id] || 0;
+    card.querySelector(".owned").textContent = n ? `已擁有 ${n} 個` : "";
+    const btn = card.querySelector(".btn");
+    btn.classList.toggle("primary", room.coins >= f.price);
+    btn.textContent = room.coins >= f.price ? "購買" : `還差 ${f.price - room.coins}`;
+  });
+
+  const list = $("#storage-list");
+  list.innerHTML = "";
+  const stored = furnitureOf(room).filter((f) => !f.placed && FURNI_BY_ID[f.type]);
+  if (!stored.length) list.innerHTML = '<p class="tiny">倉庫是空的。在房間「擺放」模式把家具「收起來」就會放到這裡。</p>';
+  stored.forEach((f) => {
+    const row = document.createElement("div");
+    row.className = "store-row";
+    const cv = document.createElement("canvas");
+    drawFurniture(cv, f.type);
+    const name = document.createElement("span");
+    name.textContent = FURNI_BY_ID[f.type].name;
+    const btn = document.createElement("button");
+    btn.className = "btn"; btn.textContent = "擺出來";
+    btn.onclick = () => run(btn, async () => {
+      await state.backend.updateFurniture(state.roomId, f.id, { placed: true });
+      switchView("view-pet"); setEditing(true); selectFurni(f.id);
+    });
+    row.append(cv, name, btn);
+    list.append(row);
+  });
+}
+
 // ---------------- 分頁 ----------------
 function switchView(id) {
+  if (id !== "view-pet") setEditing(false);
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === id));
   $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === id));
   if (id === "view-feed") { markFeedSeen(); refreshTimes(); }
@@ -564,6 +744,23 @@ function bind() {
     await state.backend.leaveRoom(id);
     show("screen-setup");
   });
+  $("#btn-edit").onclick = () => setEditing(true);
+  $("#btn-edit-done").onclick = () => setEditing(false);
+  $("#btn-flip").onclick = (e) => run(e.target, async () => {
+    const f = furnitureOf(state.room).find((x) => x.id === selectedId);
+    if (f) await state.backend.updateFurniture(state.roomId, f.id, { flip: !f.flip });
+  });
+  $("#btn-store").onclick = (e) => run(e.target, async () => {
+    const id = selectedId;
+    if (!id) return;
+    selectFurni(null);
+    await state.backend.updateFurniture(state.roomId, id, { placed: false });
+    toast("收進倉庫了，可以到商店頁再擺出來");
+  });
+  // 點房間空白處取消選取
+  $("#room-scene").addEventListener("pointerdown", (e) => { if (editing && !e.target.classList.contains("furni")) selectFurni(null); });
+  addEventListener("resize", () => renderFurniture());
+
   $("#btn-timetravel").onclick = async () => {
     const h = await state.backend.timeTravel(state.roomId, 24);
     toast(`時間過了 1 天，現在距離上次餵食 ${Math.round(h.hours / 24)} 天`);

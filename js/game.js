@@ -1,3 +1,4 @@
+import { FURNI_BY_ID, MAX_FURNITURE, AREA } from "./furniture.js";
 // ============================================================
 //  遊戲規則（純邏輯，不碰畫面也不碰資料庫）
 //  想調整數值？改這個檔案就好。
@@ -147,4 +148,39 @@ export function randomCode(len = 6) {
   const arr = crypto.getRandomValues(new Uint32Array(len));
   for (const n of arr) s += CODE_CHARS[n % CODE_CHARS.length];
   return s;
+}
+
+// ---------------- 家具 ----------------
+
+export function furnitureOf(room) { return room.furniture || []; }
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// 把位置限制在合理範圍（牆上的東西不能掉到地板）
+export function clampPos(type, x, y) {
+  const area = AREA[FURNI_BY_ID[type].layer];
+  return { x: Math.round(clamp(x, 4, 96) * 10) / 10, y: Math.round(clamp(y, area.yMin, area.yMax) * 10) / 10 };
+}
+
+// 購買家具：扣金幣，直接擺進房間。回傳要更新的欄位
+export function applyBuy(room, { type, uid, id, now = Date.now() }) {
+  const f = FURNI_BY_ID[type];
+  if (!f) throw new Error("沒有這個家具");
+  if (room.coins < f.price) throw new Error(`金幣不夠，${f.name} 要 ${f.price} 金幣`);
+  const list = furnitureOf(room);
+  if (list.length >= MAX_FURNITURE) throw new Error(`房間最多只能放 ${MAX_FURNITURE} 件家具`);
+  const area = AREA[f.layer];
+  const pos = clampPos(type, 25 + Math.random() * 50, f.layer === "wall" ? 40 : (area.yMin + area.yMax) / 2 + 4);
+  const item = { id, type, ...pos, flip: false, placed: true, by: uid, at: now };
+  return { patch: { coins: room.coins - f.price, furniture: [...list, item] }, item };
+}
+
+// 移動 / 翻轉 / 收起來 / 擺出來
+export function applyFurniturePatch(room, itemId, patch) {
+  const list = furnitureOf(room);
+  const it = list.find((f) => f.id === itemId);
+  if (!it) throw new Error("這件家具已經不在了");
+  const next = { ...it, ...patch };
+  Object.assign(next, clampPos(next.type, next.x, next.y));
+  return { furniture: list.map((f) => (f.id === itemId ? next : f)) };
 }
