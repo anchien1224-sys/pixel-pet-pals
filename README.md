@@ -153,7 +153,7 @@ pixel-pet-pals/
 
 | 設定 | 說明 | 費用 |
 |---|---|---|
-| `"firestore"`（預設） | 照片壓縮成約 900px 後直接存進 Firestore 資料庫 | **免費**（Spark 方案，1GB 大約可以放 5000～8000 張照片） |
+| `"firestore"`（預設） | 照片以高畫質（最長邊 1440px）直接存進 Firestore 資料庫 | **免費**（Spark 方案，1GB 大約可以放 1500～3000 張照片） |
 | `"storage"` | 存到 Firebase Storage（專門放檔案的地方，畫質較高，1280px） | 要升級成 **Blaze 方案**（要綁信用卡，但每月有免費額度，小團體幾乎不會被收費） |
 
 Google 從 2024 年底開始，新專案要用 Firebase Storage 就必須升級 Blaze 方案，所以預設改用免費的 `"firestore"` 模式。好友不多的話，這個模式就很夠用了。

@@ -393,8 +393,6 @@ function openCamera(missionId = "") {
   state.pendingMission = missionId;
   const m = missionId && missionsFor(state.roomId, todayKey()).find((x) => x.id === missionId);
   $("#cam-mission").innerHTML = `${missionIcon(m?.id)} ${m ? "任務：" + m.text : "一般餵食"}`;
-  const d = new Date();
-  $("#cam-date").textContent = `'${String(d.getFullYear()).slice(2)} ${d.getMonth() + 1} ${d.getDate()}`;
   cam.open = true;
   $("#cam").classList.add("open");
   setZoom(1);
@@ -459,20 +457,13 @@ function snapPhoto() {
   if (!cam.stream || !v.videoWidth) return pickFromGallery();
   // 取正中間的正方形（跟取景框看到的一樣；有放大就裁得更小）
   const side = Math.min(v.videoWidth, v.videoHeight) / cam.zoom;
-  const out = Math.round(Math.min(1080, Math.max(side, 720)));
+  const out = Math.round(Math.min(1440, Math.max(side, 720)));
   const c = document.createElement("canvas");
   c.width = c.height = out;
   const ctx = c.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
   if (cam.facing === "user") { ctx.translate(out, 0); ctx.scale(-1, 1); }
   ctx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, out, out);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // 復古相機的橘色日期
-  const fs = Math.round(out / 22);
-  ctx.font = `${fs}px DotGothic16, monospace`;
-  ctx.textAlign = "right"; ctx.textBaseline = "bottom";
-  ctx.shadowColor = "#ff6a00"; ctx.shadowBlur = fs / 3;
-  ctx.fillStyle = "#ff9a3c";
-  ctx.fillText($("#cam-date").textContent, out - fs, out - fs * 0.8);
   const fl = $("#cam-flash"), sh = $("#cam-shutter");
   fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
   sh.classList.add("snap");
@@ -483,14 +474,15 @@ function snapPhoto() {
       closeCamera();
       if (blob) onPhotoChosen(blob); else toast("拍照失敗，再試一次");
     }, 350);
-  }, "image/jpeg", 0.92);
+  }, "image/jpeg", 0.95);
 }
 
 async function onPhotoChosen(file) {
   if (!file) return;
   if (!file.type.startsWith("image/")) return toast("請選擇圖片檔");
   try {
-    const maxSide = state.backend.mode === "local" ? 600 : PHOTO_MODE === "storage" ? 1280 : 900;
+    // 照片保持原本的畫質（資料庫一筆最多 1MB，所以最長邊 1440）
+    const maxSide = state.backend.mode === "local" ? 800 : PHOTO_MODE === "storage" ? 2048 : 1440;
     state.pendingPhoto = await compressImage(file, maxSide);
   } catch (e) { return toast("這張照片讀不到，換一張試試"); }
   $("#feed-preview").src = state.pendingPhoto.dataUrl;
@@ -571,10 +563,13 @@ function compressImage(file, maxSide) {
       const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      let q = 0.8, dataUrl;
-      do { dataUrl = c.toDataURL("image/jpeg", q); q -= 0.1; } while (dataUrl.length > 700000 && q > 0.3);
-      c.toBlob((blob) => resolve({ blob, dataUrl }), "image/jpeg", q + 0.1);
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(img, 0, 0, c.width, c.height);
+      // 先用高畫質，太大放不進資料庫才慢慢降低
+      let q = 0.9, dataUrl;
+      do { dataUrl = c.toDataURL("image/jpeg", q); q -= 0.05; } while (dataUrl.length > 900000 && q > 0.5);
+      c.toBlob((blob) => resolve({ blob, dataUrl }), "image/jpeg", q + 0.05);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
     img.src = url;
