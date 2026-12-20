@@ -51,6 +51,15 @@ export class LocalBackend {
     if (roomId) this.data.rooms[roomId].memberInfo[this.user.uid].name = name;
     this._save();
   }
+  async setMyAvatar(roomId, avatar) {
+    this.data.profile = { ...this.data.profile, avatar: avatar || null };
+    if (roomId) {
+      const info = this.data.rooms[roomId].memberInfo;
+      const { avatar: _old, ...rest } = info[this.user.uid];
+      info[this.user.uid] = avatar ? { ...rest, avatar } : rest;
+    }
+    this._save();
+  }
 
   watchRoom(roomId, cb) { return this._watch(() => { const r = this.data.rooms[roomId]; cb(r ? { id: roomId, ...r } : null); }); }
   watchPosts(roomId, cb) { return this._watch(() => cb([...(this.data.posts[roomId] || [])].sort((a, b) => b.createdAt - a.createdAt))); }

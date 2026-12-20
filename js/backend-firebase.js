@@ -98,6 +98,11 @@ export class FirebaseBackend {
     await this.saveProfile({ name });
     if (roomId) await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.name`]: name });
   }
+  // 頭像（很小的像素圖，直接存成文字）；null = 拿掉
+  async setMyAvatar(roomId, avatar) {
+    await this.saveProfile({ avatar: avatar || null });
+    if (roomId) await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.avatar`]: avatar || deleteField() });
+  }
 
   watchRoom(roomId, cb, onError) {
     return onSnapshot(doc(this.db, "rooms", roomId),

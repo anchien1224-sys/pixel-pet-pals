@@ -128,6 +128,10 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .post-head { display: flex; align-items: center; gap: 14px; padding: 14px 14px 12px; }
 .avatar { width: 32px; height: 32px; display: grid; place-items: center; color: var(--line); font-size: 16px; flex: none;
   box-shadow: 0 0 0 2px var(--line); }
+.avatar.pic { background-size: cover !important; background-position: center !important; image-rendering: pixelated; color: transparent !important; }
+.avatar.big { width: 56px; height: 56px; font-size: 26px; box-shadow: 0 0 0 3px var(--line); }
+.avatar-set { display: flex; align-items: center; gap: 12px; }
+.avatar-set .btn { margin: 0; }
 .post-meta { flex: 1; min-width: 0; }
 .post-meta b { display: block; margin-bottom: 6px; line-height: 1.2; }
 .post-meta small { color: var(--muted); font-size: 11px; vertical-align: middle; }

@@ -164,6 +164,7 @@ function renderRoom(prev) {
   $("#top-coins").textContent = r.coins;
   renderDecor();
   renderGames();
+  refreshAvatars();
   renderMachineCoins();
   renderPet();
   renderMembers();
@@ -249,11 +250,69 @@ function renderMembers() {
 function avatar(uid, name) {
   const el = document.createElement("div");
   el.className = "avatar";
+  el.dataset.uid = uid;
+  el.dataset.name = name || "?";
+  paintAvatar(el, uid, name);
+  return el;
+}
+
+// 有上傳頭像就用頭像，沒有就是彩色方塊 + 名字第一個字
+function paintAvatar(el, uid, name, pic = state.room?.memberInfo?.[uid]?.avatar) {
   const colors = ["#ff8fb1", "#ffd84d", "#7cdc8c", "#6fc3ff", "#c79bff", "#ffab6b"];
   let h = 0; for (const c of uid) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  el.style.background = colors[h % colors.length];
+  el.style.background = pic ? `url(${pic})` : colors[h % colors.length];
+  el.classList.toggle("pic", !!pic);
   el.textContent = (name || "?").slice(0, 1);
-  return el;
+}
+
+// 房間資料更新時，畫面上所有頭像一起換
+function refreshAvatars() {
+  $$(".avatar[data-uid]").forEach((el) => paintAvatar(el, el.dataset.uid, state.room?.memberInfo?.[el.dataset.uid]?.name || el.dataset.name));
+  const me = state.user?.uid;
+  if (me) {
+    paintAvatar($("#my-avatar"), me, state.profile?.name, state.room?.memberInfo?.[me]?.avatar ?? state.profile?.avatar);
+    $("#btn-avatar-del").classList.toggle("hidden", !$("#my-avatar").classList.contains("pic"));
+  }
+}
+
+// 把照片變成 32×32 的像素頭像（取正中間的正方形）
+const AVATAR_PX = 32;
+async function makeAvatar(file) {
+  const img = await new Promise((ok, bad) => {
+    const i = new Image(), url = URL.createObjectURL(file);
+    i.onload = () => { URL.revokeObjectURL(url); ok(i); };
+    i.onerror = () => { URL.revokeObjectURL(url); bad(new Error("讀不到這張照片，換一張試試")); };
+    i.src = url;
+  });
+  const side = Math.min(img.naturalWidth, img.naturalHeight);
+  const c = document.createElement("canvas");
+  c.width = c.height = AVATAR_PX;
+  const g = c.getContext("2d");
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, AVATAR_PX, AVATAR_PX);
+  // 顏色減少一點，更有復古像素的感覺
+  const d = g.getImageData(0, 0, AVATAR_PX, AVATAR_PX), px = d.data;
+  for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) px[i + k] = Math.min(255, Math.round(px[i + k] / 24) * 24);
+  g.putImageData(d, 0, 0);
+  return c.toDataURL("image/png");
+}
+
+// 只換掉我自己的頭像欄位（給畫面先更新用）
+function withMyAvatar(pic) {
+  const uid = state.user.uid, { avatar: _old, ...rest } = state.room.memberInfo[uid] || {};
+  return { memberInfo: { ...state.room.memberInfo, [uid]: pic ? { ...rest, avatar: pic } : rest } };
+}
+
+async function onAvatarChosen(file) {
+  if (!file) return;
+  try {
+    const pic = await makeAvatar(file);
+    state.profile.avatar = pic;
+    if (state.room) await optimistic(withMyAvatar(pic), () => state.backend.setMyAvatar(state.roomId, pic));
+    else await state.backend.setMyAvatar(null, pic);
+    refreshAvatars();
+    toast("頭像換好了！");
+  } catch (e) { toastErr(e); }
 }
 
 // ---------------- 餵食 ----------------
@@ -1442,13 +1501,17 @@ function bind() {
     const name = myName();
     const petName = $("#setup-pet").value.trim();
     if (!petName) throw new Error("幫寵物取個名字吧");
-    enterRoom(await state.backend.createRoom(petName, name, state.setupSpecies));
+    const id = await state.backend.createRoom(petName, name, state.setupSpecies);
+    if (state.profile.avatar) await state.backend.setMyAvatar(id, state.profile.avatar).catch(() => {});
+    enterRoom(id);
   });
   $("#btn-join").onclick = (e) => run(e.target, async () => {
     const name = myName();
     const code = $("#setup-code").value.trim().toUpperCase();
     if (code.length !== 6) throw new Error("房間代碼是 6 碼喔");
-    enterRoom(await state.backend.joinRoom(code, name));
+    const id = await state.backend.joinRoom(code, name);
+    if (state.profile.avatar) await state.backend.setMyAvatar(id, state.profile.avatar).catch(() => {});
+    enterRoom(id);
     history.replaceState(null, "", location.pathname);
   });
 
@@ -1503,6 +1566,14 @@ function bind() {
     state.profile.name = n;
     await state.backend.setMyName(state.roomId, n);
     toast("暱稱已更新");
+  });
+  $("#btn-avatar").onclick = () => { $("#avatar-input").value = ""; $("#avatar-input").click(); };
+  $("#avatar-input").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; onAvatarChosen(f); };
+  $("#btn-avatar-del").onclick = (e) => run(e.target, async () => {
+    state.profile.avatar = null;
+    await optimistic(withMyAvatar(null), () => state.backend.setMyAvatar(state.roomId, null));
+    refreshAvatars();
+    toast("頭像拿掉了");
   });
   $("#btn-leave").onclick = (e) => run(e.target, async () => {
     if (!(await ask("確定要離開這個房間嗎？之後可以用代碼再加回來。", "離開"))) return;
