@@ -9,10 +9,12 @@ import {
 } from "./game.js";
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
 import { WALLS, FLOORS, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
-import { GAMES, GAME_DAILY_CAP } from "./game.js";
+import { GAMES, GAME_DAILY_CAP, CLAW_PRIZES, GACHA_PRIZES, RARITY, prizeInfo } from "./game.js";
 import * as blocksGame from "./games/blocks.js";
 import * as hoopsGame from "./games/hoops.js";
 import * as guessGame from "./games/guess.js";
+import * as clawGame from "./games/claw.js";
+import * as gachaGame from "./games/gacha.js";
 import { installIcons, ic, COIN } from "./icons.js";
 
 installIcons();
@@ -142,6 +144,7 @@ function renderRoom(prev) {
   $("#top-coins").textContent = r.coins;
   renderDecor();
   renderGames();
+  renderMachineCoins();
   renderPet();
   renderMembers();
   renderFurniture();
@@ -733,9 +736,9 @@ function renderShop() {
       setBuyBtn(card.querySelector(".btn"), room.coins, f.price, available ? "購買" : "還沒開賣");
     });
   };
-  fillFurni($("#shop-grid"), FURNITURE.filter((f) => !f.season));
+  fillFurni($("#shop-grid"), FURNITURE.filter((f) => !f.season && !f.prize));
   // 季節限定：正在賣的排前面
-  const seasonal = FURNITURE.filter((f) => f.season).sort((a, b) => inSeason(b.season) - inSeason(a.season));
+  const seasonal = FURNITURE.filter((f) => f.season && !f.prize).sort((a, b) => inSeason(b.season) - inSeason(a.season));
   const sg = $("#season-grid"), order = seasonal.map((f) => f.id).join();
   if (sg.dataset.order !== order) { sg.innerHTML = ""; sg.dataset.order = order; }
   fillFurni(sg, seasonal);
@@ -743,7 +746,11 @@ function renderShop() {
   $('#shop-tabs [data-sec="season"] span').textContent = `季節限定${onSale ? `（${onSale}）` : ""}`;
 
   // 壁紙 / 地板
-  [[$("#wall-grid"), WALLS, room.wall || DEFAULT_WALL], [$("#floor-grid"), FLOORS, room.floor || DEFAULT_FLOOR]].forEach(([grid, list, current]) => {
+  [[$("#wall-grid"), WALLS, room.wall || DEFAULT_WALL], [$("#floor-grid"), FLOORS, room.floor || DEFAULT_FLOOR]].forEach(([grid, all, current]) => {
+    // 扭蛋限定的樣式：轉到了才會出現在這裡
+    const list = all.filter((d) => !d.prize || ownsDecor(room, d.id));
+    const order = list.map((d) => d.id).join();
+    if (grid.dataset.order !== order) { grid.innerHTML = ""; grid.dataset.order = order; }
     if (!grid.children.length) list.forEach((d) => {
       const card = shopCard(d.name, d.price, (thumb) => {
         thumb.className = "decor-thumb";
@@ -758,7 +765,7 @@ function renderShop() {
       const d = DECOR_BY_ID[card.dataset.id];
       const have = ownsDecor(room, d.id), available = inSeason(d.season);
       setSeasonTag(card, d.season);
-      card.querySelector(".price").innerHTML = d.price ? `${COIN} ${d.price}` : "免費";
+      card.querySelector(".price").innerHTML = d.prize ? "扭蛋限定" : d.price ? `${COIN} ${d.price}` : "免費";
       card.querySelector(".owned").textContent = have && d.price ? "已擁有" : "";
       card.classList.toggle("current", d.id === current);
       card.classList.toggle("locked", !have && !available);
@@ -1051,8 +1058,9 @@ function onPetTap() {
 }
 
 // ---------------- 小遊戲 ----------------
-const GAME_MODULES = { blocks: blocksGame, hoops: hoopsGame, guess: guessGame };
-const GAME_ICONS = { blocks: ic("blocks"), hoops: ic("ball"), guess: ic("question") };
+const GAME_MODULES = { blocks: blocksGame, hoops: hoopsGame, guess: guessGame, claw: clawGame, gacha: gachaGame };
+const GAME_ICONS = { blocks: ic("blocks"), hoops: ic("ball"), guess: ic("question"), claw: ic("claw"), gacha: ic("gacha") };
+const COLLECTION = { claw: CLAW_PRIZES, gacha: GACHA_PRIZES };
 let gameRun = null, gameId = null, gameCoinsToday = 0;
 
 async function loadGameCoins() {
@@ -1074,11 +1082,11 @@ function renderGames() {
   if (!list.children.length) {
     Object.values(GAME_MODULES).forEach(({ info }) => {
       const card = document.createElement("div");
-      card.className = "panel game-card";
+      card.className = "panel game-card" + (info.machine ? " machine" : "");
       card.dataset.id = info.id;
       card.innerHTML = `<div class="gicon">${GAME_ICONS[info.id]}</div>
         <div class="ginfo"><b></b><p></p><div class="grec">${ic("trophy")} <span></span></div><div class="tiny gmine"></div></div>
-        <button class="btn primary">開始</button>`;
+        <button class="btn primary">${info.machine ? "去玩" : "開始"}</button>`;
       card.querySelector("b").textContent = info.name;
       card.querySelector("p").textContent = info.desc;
       card.querySelector(".btn").onclick = () => openGame(info.id);
@@ -1087,6 +1095,14 @@ function renderGames() {
   }
   list.querySelectorAll(".game-card").forEach((card) => {
     const id = card.dataset.id;
+    const mod = GAME_MODULES[id].info;
+    if (mod.machine) {
+      const all = COLLECTION[id], have = all.filter((p) => state.room.collect?.[p]).length;
+      card.querySelector(".grec").innerHTML = `${ic("star")} <span></span>`;
+      card.querySelector(".grec span").textContent = `收集 ${have} / ${all.length} 種${have === all.length ? "　全收集！" : ""}`;
+      card.querySelector(".gmine").innerHTML = `每次 ${COIN} ${mod.cost}（用房間的金幣）`;
+      return;
+    }
     const rec = state.room.games?.[id];
     card.querySelector(".grec span").textContent = `房間紀錄：${rec ? `${rec.name}・${bestText(id, rec)}` : "還沒有人玩過"}`;
     const mine = store("pp_best_" + id);
@@ -1112,6 +1128,16 @@ function openGame(id) {
   $("#game-overlay").classList.add("open");
   const body = $("#game-body");
   body.innerHTML = "";
+  if (mod.info.machine) {
+    renderMachineCoins();
+    gameRun = mod.start(body, {
+      pay: () => payMachine(mod.info),
+      win: (prize) => grantPrize(prize),
+      petCanvas: makePetCanvas(64),
+      petName: state.room.petName,
+    });
+    return;
+  }
   const label = id === "guess" ? "猜了" : "分數";
   gameRun = mod.start(body, {
     onScore: (n) => ($(".game-score").innerHTML = `${label} <b id="game-score">${n}${id === "guess" ? " 次" : ""}</b>`),
@@ -1149,6 +1175,62 @@ async function endGame({ score, coins, text }) {
   ].filter(Boolean).join("　");
   $("#game-result").classList.add("open");
   renderGames();
+}
+
+// ---------- 夾娃娃機 / 扭蛋機 ----------
+function renderMachineCoins() {
+  if (!state.room || !GAME_MODULES[gameId]?.info.machine || !$("#game-overlay").classList.contains("open")) return;
+  $(".game-score").innerHTML = `${COIN} <b id="game-score">${state.room.coins}</b>`;
+}
+
+async function payMachine(info) {
+  if (state.room.coins < info.cost) { toast(`金幣不夠，玩一次要 ${info.cost} 金幣（做任務、玩其他小遊戲可以賺）`); return false; }
+  try { await state.backend.spendCoins(state.roomId, info.cost); return true; }
+  catch (e) { toastErr(e); return false; }
+}
+
+let prizeDone = null;
+async function grantPrize(prize) {
+  let res;
+  try { res = await state.backend.grantPrize(state.roomId, prize); }
+  catch (e) { toastErr(e); return; }
+  const p = prizeInfo(res);
+  const rar = RARITY[p.rarity] || RARITY.common;
+  const box = $("#modal-prize .prize-box");
+  box.dataset.rarity = p.rarity;
+  $("#prize-rarity").textContent = rar.name;
+  $("#prize-rarity").style.color = rar.color;
+  $("#prize-title").textContent = p.rarity === "super" ? "大獎！！" : gameId === "claw" ? "夾到了！" : "轉到了！";
+  $("#prize-name").textContent = p.name;
+  const thumb = $("#prize-thumb");
+  thumb.innerHTML = ""; thumb.style.background = "";
+  if (p.kind === "decor") thumb.style.background = p.def.bg;
+  else {
+    const cv = document.createElement("canvas");
+    drawFurniture(cv, p.id);
+    const { w, h } = furniSize(p.id), k = Math.max(2, Math.floor(Math.min(140 / w, 96 / h)));
+    cv.style.width = w * k + "px"; cv.style.height = h * k + "px";
+    thumb.append(cv);
+  }
+  const first = (state.room.collect?.[p.id] || 0) <= 1;
+  $("#prize-note").textContent = p.dup ? `已經有這個${p.def.kind === "wall" ? "壁紙" : "地板"}了，換成 ${p.refund} 金幣！`
+    : p.full ? `家具滿了放不下，換成 ${p.refund} 金幣！`
+    : p.kind === "decor" ? `到商店「壁紙地板」就可以換上！${first ? "（圖鑑新增！）" : ""}`
+    : `已經擺進房間了！${first ? "（圖鑑新增！）" : ""}`;
+  $("#btn-prize-room").classList.toggle("hidden", !!(p.dup || p.full));
+  $("#btn-prize-room").textContent = p.kind === "decor" ? "去換上" : "去房間看看";
+  $("#modal-prize").classList.add("open");
+  return new Promise((resolve) => { prizeDone = resolve; });
+}
+
+function closePrize(goRoom) {
+  $("#modal-prize").classList.remove("open");
+  prizeDone?.(); prizeDone = null;
+  if (goRoom) {
+    closeGame();
+    if ($("#prize-thumb canvas")) switchView("view-pet");
+    else { switchView("view-shop"); $('#shop-tabs [data-sec="decor"]').click(); }
+  }
 }
 
 function closeGame() {
@@ -1283,10 +1365,13 @@ function bind() {
   });
   $("#btn-edit").onclick = () => setEditing(true);
   $("#btn-game-close").onclick = async () => {
-    if (gameRun && !$("#game-result").classList.contains("open") && !(await ask("要離開遊戲嗎？這局不會算分喔。", "離開"))) return;
+    const busy = gameRun && !$("#game-result").classList.contains("open") && (gameRun.busy ? gameRun.busy() : true);
+    if (busy && !(await ask(gameRun.leaveText || "要離開遊戲嗎？這局不會算分喔。", "離開"))) return;
     closeGame();
   };
   $("#btn-gr-back").onclick = closeGame;
+  $("#btn-prize-ok").onclick = () => closePrize(false);
+  $("#btn-prize-room").onclick = () => closePrize(true);
   $("#btn-gr-again").onclick = () => openGame(gameId);
   $$("#shop-tabs .chip").forEach((c) => (c.onclick = () => {
     $$("#shop-tabs .chip").forEach((x) => x.classList.toggle("sel", x === c));

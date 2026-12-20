@@ -373,3 +373,29 @@ h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
   clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%); }
 .cam-shutter:active i, .cam-shutter.snap i { transform: translateY(3px); box-shadow: inset 6px 6px 0 #c23a52; }
 .cam-close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border: 0; background: var(--panel); color: var(--text); font-size: 18px; cursor: pointer; box-shadow: 0 0 0 3px var(--line); }
+
+/* ---------- 夾娃娃機 / 扭蛋機 ---------- */
+.game-card.machine { box-shadow: 0 0 0 var(--px) var(--line), inset 0 0 0 2px #ff8fb155; }
+.game-card.machine .gicon { background: #3a2550; }
+.cw-wrap { flex: 1; display: grid; place-items: center; min-height: 0; }
+.cw-canvas, .gc-canvas { touch-action: none; }
+.cw-bottom { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+.cw-pet { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.cw-pet canvas { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
+.cw-pet .bubble { position: static; transform: none; margin: 0; flex: 1; white-space: normal; text-align: left; }
+.cw-pet .bubble::after { display: none; }
+.cw-ctrl { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; }
+.cw-ctrl.gc-ctrl { grid-template-columns: 1fr; }
+.cw-ctrl .btn { margin: 0; padding: 16px 0; font-size: 18px; touch-action: none; }
+.gc-rate { margin: 0; }
+
+.prize-box { position: relative; overflow: hidden; }
+.prize-rarity { font-size: 14px; letter-spacing: 4px; }
+.prize-box[data-rarity="super"] { box-shadow: 0 0 0 var(--px) var(--line), 0 0 0 calc(var(--px) * 2) var(--yellow), 0 0 30px #ffd84d88; }
+.prize-box[data-rarity="rare"] { box-shadow: 0 0 0 var(--px) var(--line), 0 0 0 calc(var(--px) * 2) #c79bff; }
+.prize-box[data-rarity="super"] h3 { color: var(--yellow); animation: bob 0.6s steps(2) infinite; }
+.prize-thumb { width: 160px; height: 110px; margin: 10px auto; display: grid; place-items: center; background: var(--bg);
+  box-shadow: 0 0 0 2px var(--line); animation: prizeIn .4s steps(4); }
+.prize-thumb canvas { image-rendering: pixelated; }
+@keyframes prizeIn { from { transform: scale(.3) rotate(-10deg); } 60% { transform: scale(1.15); } }
+.prize-name { font-size: 18px; display: block; }

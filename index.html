@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#16122a" />
   <title>50元寵物機</title>
-  <meta name="claude:search" content="50元寵物機 (50-dollar pet machine): a cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob, a black Shiba Inu, a white fancy rat or a green slime) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, a pet that walks, sits and sleeps on furniture, mini games (falling blocks, a basketball arcade and a number-guessing game) that earn coins, and a photo feed with likes and comments, in a dark retro style, with custom pixel-art icons and an in-app retro pixel camera for taking feeding photos." />
+  <meta name="claude:search" content="50元寵物機 (50-dollar pet machine): a cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob, a black Shiba Inu, a white fancy rat or a green slime) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, a pet that walks, sits and sleeps on furniture, mini games (falling blocks, a basketball arcade and a number-guessing game) that earn coins, a claw machine and a capsule toy machine that spend coins on plushies and rare furniture, and a photo feed with likes and comments, in a dark retro style, with custom pixel-art icons and an in-app retro pixel camera for taking feeding photos." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
@@ -269,6 +269,21 @@
           <button class="btn" id="btn-gr-back">回到遊戲列表</button>
           <button class="btn primary" id="btn-gr-again">再玩一次</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 拿到獎品 -->
+  <div class="modal" id="modal-prize">
+    <div class="modal-box center prize-box">
+      <div class="prize-rarity" id="prize-rarity">普通</div>
+      <h3 id="prize-title">拿到了！</h3>
+      <div class="prize-thumb" id="prize-thumb"></div>
+      <b class="prize-name" id="prize-name"></b>
+      <p class="tiny" id="prize-note"></p>
+      <div class="btn-row">
+        <button class="btn" id="btn-prize-room">去房間看看</button>
+        <button class="btn primary" id="btn-prize-ok">好耶！</button>
       </div>
     </div>
   </div>

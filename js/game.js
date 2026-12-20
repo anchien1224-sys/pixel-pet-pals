@@ -1,4 +1,4 @@
-import { FURNI_BY_ID, MAX_FURNITURE, AREA, inSeason } from "./furniture.js";
+import { FURNITURE, FURNI_BY_ID, MAX_FURNITURE, AREA, inSeason } from "./furniture.js";
 import { DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
 import { SPECIES } from "./sprites.js";
 // ============================================================
@@ -176,11 +176,18 @@ export function applyBuy(room, { type, uid, id, now = Date.now() }) {
   if (!inSeason(f.season, now)) throw new Error(`「${f.name}」是${f.season.label}限定，現在買不到喔`);
   if (room.coins < f.price) throw new Error(`金幣不夠，${f.name} 要 ${f.price} 金幣`);
   const list = furnitureOf(room);
-  if (list.length >= MAX_FURNITURE) throw new Error(`房間最多只能放 ${MAX_FURNITURE} 件家具`);
-  const area = AREA[f.layer];
-  const pos = clampPos(type, 25 + Math.random() * 50, f.layer === "wall" ? 40 : (area.yMin + area.yMax) / 2 + 4);
-  const item = { id, type, ...pos, flip: false, placed: true, by: uid, at: now };
+  if (list.length >= MAX_FURNITURE) throw new Error(FULL_MSG);
+  const item = newFurniItem(type, { uid, id, now });
   return { patch: { coins: room.coins - f.price, furniture: [...list, item] }, item };
+}
+
+const FULL_MSG = `家具最多 ${MAX_FURNITURE} 件（房間和倉庫加起來），裝不下了`;
+
+// 新家具放在房間裡隨便一個位置
+function newFurniItem(type, { uid, id, now }) {
+  const f = FURNI_BY_ID[type], area = AREA[f.layer];
+  const pos = clampPos(type, 25 + Math.random() * 50, f.layer === "wall" ? 40 : (area.yMin + area.yMax) / 2 + 4);
+  return { id, type, ...pos, flip: false, placed: true, by: uid, at: now };
 }
 
 // 移動 / 翻轉 / 收起來 / 擺出來
@@ -196,7 +203,7 @@ export function applyFurniturePatch(room, itemId, patch) {
 // ---------------- 壁紙 / 地板 ----------------
 export function ownsDecor(room, id) {
   const d = DECOR_BY_ID[id];
-  return !!d && (d.price === 0 || (room.decorOwned || []).includes(id));
+  return !!d && ((d.price === 0 && !d.prize) || (room.decorOwned || []).includes(id));
 }
 
 // 買壁紙或地板（買了就直接換上）
@@ -204,6 +211,7 @@ export function applyBuyDecor(room, id, now = Date.now()) {
   const d = DECOR_BY_ID[id];
   if (!d) throw new Error("沒有這個樣式");
   if (ownsDecor(room, id)) return applySetDecor(room, id);
+  if (d.prize) throw new Error(`「${d.name}」只能從扭蛋機轉到喔`);
   if (!inSeason(d.season, now)) throw new Error(`「${d.name}」是${d.season.label}限定，現在買不到喔`);
   if (room.coins < d.price) throw new Error(`金幣不夠，${d.name} 要 ${d.price} 金幣`);
   return { coins: room.coins - d.price, decorOwned: [...(room.decorOwned || []), id], [d.kind]: id };
@@ -242,4 +250,71 @@ export function applyGameReward(room, earnedToday, { gameId, score, coins, uid, 
   const record = valid && (!best || (meta.better === "high" ? score > best.score : score < best.score));
   if (record) patch.games = { ...(room.games || {}), [gameId]: { score, uid, name, at: now } };
   return { patch, earned: earnedToday + grant, result: { coins: grant, record, earnedToday: earnedToday + grant, capped: grant < Math.floor(coins) } };
+}
+
+// ---------------- 夾娃娃機 / 扭蛋機 ----------------
+// 這兩台是「花金幣」的機器：先投幣（扣金幣），夾到 / 轉到的獎品再放進房間
+export const CLAW_COST = 10;
+export const GACHA_COST = 50;
+export const DUP_REFUND = 20; // 扭蛋轉到已經有的壁紙 / 地板 → 換回金幣
+
+export const RARITY = {
+  common: { name: "普通",   color: "#d8d2e6" },
+  rare:   { name: "稀有",   color: "#6fc3ff" },
+  super:  { name: "超稀有", color: "#ffd84d" },
+};
+
+// 夾娃娃機裡的娃娃：金色的很少出現
+export const CLAW_PRIZES = FURNITURE.filter((f) => f.prize === "claw").map((f) => f.id);
+export function rollPlush(rand = Math.random) {
+  const commons = CLAW_PRIZES.filter((id) => FURNI_BY_ID[id].rarity === "common");
+  const rares = CLAW_PRIZES.filter((id) => FURNI_BY_ID[id].rarity !== "common");
+  const pool = rand() < 0.07 ? rares : commons;
+  return pool[Math.floor(rand() * pool.length)];
+}
+
+// 扭蛋機：普通 60%（一般家具）、稀有 30%、超稀有 10%
+export const GACHA_RATES = [["common", 0.6], ["rare", 0.3], ["super", 0.1]];
+export const GACHA_POOL = {
+  common: ["plant", "lamp", "rug", "clock", "chair", "painting", "beanbag", "lights"].map((id) => ({ kind: "furni", id })),
+  rare: FURNITURE.filter((f) => f.prize === "gacha" && f.rarity === "rare").map((f) => ({ kind: "furni", id: f.id })),
+  super: [
+    ...FURNITURE.filter((f) => f.prize === "gacha" && f.rarity === "super").map((f) => ({ kind: "furni", id: f.id })),
+    ...Object.values(DECOR_BY_ID).filter((d) => d.prize === "gacha").map((d) => ({ kind: "decor", id: d.id })),
+  ],
+};
+export const GACHA_PRIZES = [...GACHA_POOL.rare, ...GACHA_POOL.super].map((p) => p.id); // 圖鑑（只算限定的）
+
+export function rollGacha(rand = Math.random) {
+  let r = rand(), rarity = "common";
+  for (const [k, p] of GACHA_RATES) { if (r < p) { rarity = k; break; } r -= p; }
+  const list = GACHA_POOL[rarity];
+  return { ...list[Math.floor(rand() * list.length)], rarity };
+}
+
+export function prizeInfo(p) {
+  const def = p.kind === "decor" ? DECOR_BY_ID[p.id] : FURNI_BY_ID[p.id];
+  return { ...p, name: def?.name || "神秘獎品", rarity: p.rarity || def?.rarity || "common", def };
+}
+
+// 投幣：金幣夠、家具還放得下才能玩
+export function applySpend(room, cost) {
+  if ((room.coins || 0) < cost) throw new Error(`金幣不夠，玩一次要 ${cost} 金幣`);
+  if (furnitureOf(room).length >= MAX_FURNITURE) throw new Error(FULL_MSG + "，先到「擺放」把用不到的收掉吧");
+  return { coins: room.coins - cost };
+}
+
+// 拿到獎品：家具直接擺進房間；重複的壁紙 / 地板、或家具滿了 → 換成金幣
+export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
+  const p = prizeInfo(prize);
+  if (!p.def) throw new Error("沒有這個獎品");
+  const collect = { ...(room.collect || {}), [p.id]: ((room.collect || {})[p.id] || 0) + 1 };
+  if (p.kind === "decor") {
+    if (ownsDecor(room, p.id)) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, dup: true } };
+    return { patch: { decorOwned: [...(room.decorOwned || []), p.id], collect }, result: { ...p } };
+  }
+  const list = furnitureOf(room);
+  if (list.length >= MAX_FURNITURE) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, full: true } };
+  const item = newFurniItem(p.id, { uid, id, now });
+  return { patch: { furniture: [...list, item], collect }, result: { ...p, item } };
 }

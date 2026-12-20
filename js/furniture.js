@@ -5,6 +5,7 @@
 //    rows: 像素圖，每個字元一種顏色（顏色表在 FURNI_PALETTE），"." 是透明
 //    use:  寵物可以怎麼用它 { pose: "sit" 坐 / "sleep" 睡, dx: 左右偏移, dy: 離底部幾格,
 //          front: 從第幾排開始畫在寵物前面（看起來像陷進去 / 蓋被子）, fromCol: 從第幾欄開始 }
+//    prize: "claw" 夾娃娃機 / "gacha" 扭蛋機 才拿得到（商店不賣），rarity: common / rare / super
 //    season: 季節限定 { from: "月-日", to: "月-日", label: "名稱" }，只有這段期間買得到
 // ============================================================
 
@@ -32,6 +33,8 @@ export const FURNI_PALETTE = {
   M: "#9b6bd6", // 紫
   m: "#c49cf0", // 淺紫
   n: "#6e48a8", // 深紫
+  y: "#e0a82e", // 深金
+  c: "#fff3a8", // 金色反光
 };
 
 export const FURNITURE = [
@@ -297,10 +300,173 @@ export const FURNITURE = [
     "..KOOOOOOOOK..",
     "...KKKKKKKK...",
   ]},
+
+  // ---------- 獎品：只能從夾娃娃機 / 扭蛋機拿到，商店不賣 ----------
+  { id: "plush-bear", name: "小熊娃娃", price: 0, layer: "floor", prize: "claw", rarity: "common", rows: [
+    ".KK....KK.",
+    "KoKKKKKKoK",
+    "KbbbbbbbbK",
+    "KbKbbbbKbK",
+    "KbbWKKWbbK",
+    ".KbbWWbbK.",
+    "..KbbbbK..",
+    ".KbKWWKbK.",
+    ".KbbWWbbK.",
+    "..KK..KK..",
+  ]},
+  { id: "plush-bunny", name: "兔兔娃娃", price: 0, layer: "floor", prize: "claw", rarity: "common", rows: [
+    "..KK..KK..",
+    ".KWpK.KpWK",
+    ".KWpKKKpWK",
+    "..KWWWWWK.",
+    ".KWWWWWWWK",
+    ".KWKWWWKWK",
+    ".KPWWKWWPK",
+    "..KWWWWWK.",
+    "..KWpppWK.",
+    "..KWWWWWK.",
+    "...KK.KK..",
+  ]},
+  { id: "plush-dino", name: "恐龍娃娃", price: 0, layer: "floor", prize: "claw", rarity: "common", rows: [
+    "....KKKK..",
+    "...KlllLK.",
+    "...KlKllLK",
+    "...KlllllK",
+    "KK..KlLLK.",
+    "KlK.KllK..",
+    "KLlKKlllK.",
+    ".KLllLllLK",
+    "..KllllllK",
+    "...KLKKLK.",
+    "...KK..KK.",
+  ]},
+  { id: "plush-penguin", name: "企鵝娃娃", price: 0, layer: "floor", prize: "claw", rarity: "common", rows: [
+    "...KKKK...",
+    "..KSSSSK..",
+    ".KSWWWWSK.",
+    ".KSKWWKSK.",
+    ".KSWOOWSK.",
+    "KSSWWWWSSK",
+    "KSKWWWWKSK",
+    ".KSWWWWSK.",
+    ".KSSWWSSK.",
+    "..KOKKOK..",
+    "..KK..KK..",
+  ]},
+  { id: "plush-chick", name: "小雞娃娃", price: 0, layer: "floor", prize: "claw", rarity: "common", rows: [
+    "....KK....",
+    "...KYK....",
+    "..KKKKKK..",
+    ".KYYYYYYK.",
+    "KYYKYYKYYK",
+    "KYYYOOYYYK",
+    "KYrYYYYrYK",
+    ".KYYYYYYK.",
+    "KYYYYYYYYK",
+    ".KYYYYYYK.",
+    "..KOKKOK..",
+    "...KK.KK..",
+  ]},
+  { id: "plush-cat", name: "貓咪娃娃", price: 0, layer: "floor", prize: "claw", rarity: "common", rows: [
+    "K........K",
+    "KwK....KwK",
+    "KwwKKKKwwK",
+    "KwwwwwwwwK",
+    "KwKwwwwKwK",
+    "KwwwPPwwwK",
+    ".KwwwwwwK.",
+    "..KwwwwK..",
+    ".KwKwwKwK.",
+    ".KwwwwwwKK",
+    "..KKKKKKgK",
+  ]},
+  { id: "plush-gold", name: "金色麻糬娃娃", price: 0, layer: "floor", prize: "claw", rarity: "rare", rows: [
+    "..........",
+    "...KKKK...",
+    "..KYcYYK..",
+    ".KYcYYYYK.",
+    "KYYYYYYYyK",
+    "KYKYYYYKyK",
+    "KYYYrrYYyK",
+    "KyYYYYYYyK",
+    ".KyyyyyyK.",
+    "..KKKKKK..",
+  ]},
+  { id: "minigacha", name: "迷你扭蛋機", price: 0, layer: "floor", prize: "gacha", rarity: "rare", rows: [
+    "..KKKKKK..",
+    ".KsssssWK.",
+    "KsPssYssWK",
+    "KssAsssPsK",
+    "KsYssPAssK",
+    ".KssssssK.",
+    "KKKKKKKKKK",
+    "KRRRRRRRRK",
+    "KRKKRRwwRK",
+    "KRKgRRwgRK",
+    "KRKKRRwwRK",
+    "KRRRRRRRRK",
+    "KRRKKKKRRK",
+    "KRRKggKRRK",
+    "KKKKKKKKKK",
+  ]},
+  { id: "discoball", name: "迪斯可球", price: 0, layer: "wall", prize: "gacha", rarity: "rare", rows: [
+    "....KK....",
+    "....gg....",
+    "....gg....",
+    "...KKKK...",
+    ".KKswsmKK.",
+    "KswsmswsmK",
+    "KmswWmswsK",
+    "KswsmswsmK",
+    "KsmswsmswK",
+    ".KKmswsKK.",
+    "...KKKK...",
+  ]},
+  { id: "neon50", name: "「50」霓虹招牌", price: 0, layer: "wall", prize: "gacha", rarity: "rare", rows: [
+    "KKKKKKKKKKKKKK",
+    "KnnnnnnnnnnnnK",
+    "KnPPPnnnPPPnnK",
+    "KnPnnnnnPnPnnK",
+    "KnPPPnnnPnPnnK",
+    "KnnnPnnnPnPnnK",
+    "KnPPPnnnPPPnnK",
+    "KnnnnnnnnnnnnK",
+    "KKKKKKKKKKKKKK",
+  ]},
+  { id: "arcade", name: "小街機", price: 0, layer: "floor", prize: "gacha", rarity: "rare", rows: [
+    "KKKKKKKKKK",
+    "KMMMMMMMMK",
+    "KMKKKKKKMK",
+    "KMKSsSSKMK",
+    "KMKSSlSKMK",
+    "KMKSSSSKMK",
+    "KMKKKKKKMK",
+    "KMMMMMMMMK",
+    "KMgKMMRYMK",
+    "KMKKMMMMMK",
+    "KnnnnnnnnK",
+    "KnnnKKnnnK",
+    "KnnnnnnnnK",
+    "KKKKKKKKKK",
+  ]},
+  { id: "trophy-gold", name: "黃金獎盃", price: 0, layer: "floor", prize: "gacha", rarity: "super", rows: [
+    "KKKKKKKKKK",
+    "KYcYYYYYyK",
+    "KYcYYYYYyK",
+    ".KYYYYYyK.",
+    "..KYYYyK..",
+    "...KYyK...",
+    "....KK....",
+    "...KYyK...",
+    "..KKKKKK..",
+    "..KbbbbK..",
+    "..KoooOK..",
+    "..KKKKKK..",
+  ]},
 ];
 
 export const FURNI_BY_ID = Object.fromEntries(FURNITURE.map((f) => [f.id, f]));
-export const MAX_FURNITURE = 30;
+export const MAX_FURNITURE = 40; // 房間 + 倉庫加起來最多幾件
 
 // 擺放範圍（以房間畫面的百分比計算；y 是家具「底部」的位置）
 export const AREA = {

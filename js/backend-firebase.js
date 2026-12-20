@@ -16,6 +16,7 @@ import {
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
   applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applySetSpecies, applyGameReward,
+  applySpend, applyPrize,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -195,6 +196,18 @@ export class FirebaseBackend {
   buyDecor(roomId, id) { return this._roomTx(roomId, (r) => applyBuyDecor(r, id)); }
   setDecor(roomId, id) { return this._roomTx(roomId, (r) => applySetDecor(r, id)); }
   setSpecies(roomId, sp) { return this._roomTx(roomId, (r) => applySetSpecies(r, sp)); }
+
+  // ---------- 夾娃娃機 / 扭蛋機 ----------
+  spendCoins(roomId, cost) { return this._roomTx(roomId, (r) => applySpend(r, cost)); }
+  async grantPrize(roomId, prize) {
+    const ref = doc(this.db, "rooms", roomId);
+    return runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      const { patch, result } = applyPrize(snap.data(), prize, { uid: this.user.uid, id: randomCode(8) });
+      tx.update(ref, patch);
+      return result;
+    });
+  }
 
   // ---------- 小遊戲 ----------
   async getGameCoins(roomId) {
