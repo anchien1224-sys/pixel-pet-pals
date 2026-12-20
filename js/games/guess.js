@@ -2,6 +2,7 @@
 //  猜數字（終極密碼）：密碼在 1～100 之間，每猜一次範圍就縮小
 //  7 次內猜中就贏，越少次猜中金幣越多
 // ============================================================
+import { sfx } from "../sfx.js";
 
 export const info = {
   id: "guess",
@@ -44,13 +45,14 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
     if (over) return;
     const n = Number(input);
     input = "";
-    if (!n || n < lo || n > hi) { say(`要猜 ${lo}～${hi} 之間的數字喔！`); return render(); }
+    if (!n || n < lo || n > hi) { sfx("error"); say(`要猜 ${lo}～${hi} 之間的數字喔！`); return render(); }
     tries++;
     const chip = document.createElement("span");
     chip.textContent = n;
     if (n === secret) {
       over = true;
       chip.className = "hit";
+      sfx("line");
       $(".gs-history").append(chip);
       say(`答對了！就是 ${secret}！`);
       $(".gs-lo").textContent = $(".gs-hi").textContent = secret;
@@ -60,6 +62,7 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
     }
     if (n < secret) lo = n + 1; else hi = n - 1;
     chip.className = n < secret ? "low" : "high";
+    sfx(n < secret ? "pickup" : "place");
     $(".gs-history").append(chip);
     const close = Math.abs(n - secret) <= 5;
     say(`${n < secret ? "太小了" : "太大了"}！${close ? "不過很接近囉～" : ""}`);
@@ -73,6 +76,7 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
   }
 
   root.querySelectorAll(".gs-pad .ab").forEach((b) => (b.onclick = () => {
+    if (b.dataset.n !== "ok") sfx("move");
     const k = b.dataset.n;
     if (over) return;
     if (k === "del") input = input.slice(0, -1);

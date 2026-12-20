@@ -3,6 +3,7 @@
 //  操作：下方按鈕 / 鍵盤方向鍵 / 在畫面上滑動（左右移動、下滑直接落下、點一下旋轉）
 //  金幣：每消 1 排 = 1 金幣（一局最多 20）
 // ============================================================
+import { sfx } from "../sfx.js";
 
 const COLS = 10, ROWS = 20;
 const COLORS = ["#ff8fb1", "#ffd84d", "#7cdc8c", "#6fc3ff", "#c79bff", "#ffab6b", "#ff5d73"];
@@ -82,10 +83,10 @@ export function start(root, { onScore, onEnd }) {
   }
   const rotate = (m) => m[0].map((_, i) => m.map((r) => r[i]).reverse());
 
-  function move(dx) { if (!collide(piece.m, piece.x + dx, piece.y)) piece.x += dx; draw(); }
+  function move(dx) { if (!collide(piece.m, piece.x + dx, piece.y)) { piece.x += dx; sfx("move"); } draw(); }
   function turn() {
     const r = rotate(piece.m);
-    for (const k of [0, -1, 1, -2, 2]) if (!collide(r, piece.x + k, piece.y)) { piece.m = r; piece.x += k; break; }
+    for (const k of [0, -1, 1, -2, 2]) if (!collide(r, piece.x + k, piece.y)) { piece.m = r; piece.x += k; sfx("rotate"); break; }
     draw();
   }
   function soft() {
@@ -96,6 +97,7 @@ export function start(root, { onScore, onEnd }) {
     let n = 0;
     while (!collide(piece.m, piece.x, piece.y + 1)) { piece.y++; n++; }
     score += n * 2;
+    sfx("drop");
     lock(); draw();
   }
   function lock() {
@@ -111,6 +113,7 @@ export function start(root, { onScore, onEnd }) {
       root.querySelector(".bk-lines").textContent = lines;
       root.querySelector(".bk-level").textContent = level;
       flash = 6;
+      sfx("line");
     }
     onScore(score);
     if (!over) spawn();

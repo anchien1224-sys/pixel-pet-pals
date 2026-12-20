@@ -4,6 +4,7 @@
 // ============================================================
 import { rollGacha, GACHA_COST, RARITY } from "../game.js";
 import { pixelCanvas } from "./pixel.js";
+import { sfx } from "../sfx.js";
 
 export const info = {
   id: "gacha",
@@ -70,13 +71,16 @@ export function start(root, ctx) {
       prize = rollGacha();
       coin = { y: 0 };
       state = "coin"; turns = 0; setButton();
+      sfx("coin");
       say("叮！");
     } else if (state === "turn" && angle === targetAngle) {
       turns++; targetAngle += Math.PI * 2 / 3; shake = 0.5;
+      sfx("whirr");
       say(["喀啦…", "喀啦喀啦…", "要出來了！"][turns - 1] || "喀啦…");
       setButton();
     } else if (state === "ready") {
       state = "open"; openT = 0; setButton();
+      sfx("pop");
       const col = prize.rarity === "super" ? ["#ffd84d", "#fff6e6", "#ff9a3c"] : prize.rarity === "rare" ? ["#c79bff", "#6fc3ff", "#fff6e6"] : ["#fff6e6", cap.c];
       const n = prize.rarity === "super" ? 50 : prize.rarity === "rare" ? 32 : 18;
       burst = Array.from({ length: n }, () => {
@@ -111,7 +115,7 @@ export function start(root, ctx) {
       if (cap.x < TRAY.x + TRAY.w / 2) cap.x += dt * 20;
       if (cap.y >= floor) {
         cap.y = floor;
-        if (cap.vy > 60 && cap.bounce < 3) { cap.vy *= -0.45; cap.bounce++; }
+        if (cap.vy > 60 && cap.bounce < 3) { cap.vy *= -0.45; cap.bounce++; sfx("place"); }
         else {
           cap.vy = 0; state = "ready"; setButton();
           say(prize.rarity === "super" ? "金、金色的扭蛋！！" : prize.rarity === "rare" ? "紫色的！好像不錯喔！" : "掉出來了！點開看看～");

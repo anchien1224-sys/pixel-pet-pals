@@ -6,6 +6,7 @@
 import { drawFurniture, FURNI_BY_ID } from "../furniture.js";
 import { rollPlush, CLAW_COST } from "../game.js";
 import { pixelCanvas } from "./pixel.js";
+import { sfx } from "../sfx.js";
 
 export const info = {
   id: "claw",
@@ -83,10 +84,11 @@ export function start(root, ctx) {
       if (dead) return;
       if (!ok) { state = "idle"; setButtons(); return; }
       state = "move"; timer = MOVE_TIME; setButtons();
+      sfx("coin");
       say("左右移動，對準了就按「夾！」", 2500);
     } else if (state === "move") drop();
   }
-  function drop() { state = "down"; dir = 0; grip = 0; setButtons(); }
+  function drop() { state = "down"; dir = 0; grip = 0; setButtons(); sfx("whirr"); }
 
   function step(dt) {
     t += dt;
@@ -114,6 +116,7 @@ export function start(root, ctx) {
           const gold = p.id === "plush-gold" ? 0.7 : 1;
           const grab = (d <= 1.5 ? 0.8 : d <= 3 ? 0.55 : d <= 5 ? 0.3 : 0.1) * gold;
           const keep = d <= 1.5 ? 0.8 : d <= 3 ? 0.65 : 0.45;
+          sfx("grab");
           if (Math.random() < grab) {
             hold = p;
             slipAt = Math.random() < keep ? -1 : Math.random(); // 0～1：上升 / 移動到哪裡會滑掉
@@ -129,6 +132,7 @@ export function start(root, ctx) {
         const progress = state === "up" ? 0.5 * (1 - (cy - RAIL) / (FLOOR - RAIL)) : 0.5 + 0.5 * (1 - (cx - PARK) / (W - PARK));
         if (slipAt >= 0 && progress >= slipAt) {
           hold.falling = true; hold.vy = 0; hold = null; slipAt = -1;
+          sfx("fail");
           grip = 0.3;
           say(["啊！掉下去了…", "好可惜！", "滑掉了…"][Math.floor(Math.random() * 3)]);
         }

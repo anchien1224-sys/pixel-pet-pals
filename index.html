@@ -88,7 +88,7 @@
           <div class="room-scene" id="room-scene">
             <div class="wall-bg" id="wall-bg"></div>
             <div class="floor-bg" id="floor-bg"></div>
-            <div class="window"></div>
+            <div class="window"><canvas class="win-cv" id="win-cv" width="24" height="20"></canvas></div>
             <div class="furni-layer" id="furni-layer"></div>
             <div class="pet-wrap" id="pet-wrap">
               <div class="bubble" id="pet-bubble">…</div>
@@ -172,6 +172,7 @@
             <button class="chip" data-sec="season"><i class="ic ic-tree"></i> <span>季節限定</span></button>
             <button class="chip" data-sec="decor"><i class="ic ic-brick"></i> 壁紙地板</button>
             <button class="chip" data-sec="wear"><i class="ic ic-hat"></i> 服裝</button>
+            <button class="chip" data-sec="book"><i class="ic ic-book"></i> 圖鑑</button>
           </div>
           <div class="shop-sec" id="sec-furni"><div class="shop-grid" id="shop-grid"></div></div>
           <div class="shop-sec hidden" id="sec-season">
@@ -191,6 +192,11 @@
             <h3>眼鏡</h3>
             <div class="shop-grid" id="wear-face-grid"></div>
             <p class="tiny">有些服裝只有扭蛋機轉得到，轉到了就會出現在這裡。</p>
+          </div>
+          <div class="shop-sec hidden" id="sec-book">
+            <p class="book-total" id="book-total"></p>
+            <p class="tiny">拿過的東西都會記在這裡（收起來、賣掉也算）。還沒拿到的是黑影，看看要去哪裡找吧！</p>
+            <div id="book-list"></div>
           </div>
           <div class="panel">
             <h3><i class="ic ic-box"></i> 倉庫</h3>
@@ -229,6 +235,12 @@
               <button class="btn hidden" id="btn-avatar-del">拿掉</button>
             </div>
             <p class="tiny">照片會變成像素風的小頭像，在好友列表和動態牆都看得到。</p>
+          </div>
+          <div class="panel">
+            <h3><i class="ic ic-note"></i> 聲音</h3>
+            <div class="sound-row"><span>音效</span><button class="btn toggle" id="btn-sound"></button></div>
+            <div class="sound-row"><span>小遊戲音樂</span><button class="btn toggle" id="btn-music"></button></div>
+            <p class="tiny">iPhone 開了靜音鍵的話不會有聲音。設定只存在這支手機上。</p>
           </div>
           <div class="panel hidden" id="demo-tools">
             <h3><i class="ic ic-flask"></i> 試玩工具</h3>

@@ -5,6 +5,7 @@
 // ============================================================
 
 import { pixelCanvas } from "./pixel.js";
+import { sfx } from "../sfx.js";
 
 export const info = {
   id: "hoops",
@@ -37,6 +38,7 @@ export function start(root, { onScore, onEnd }) {
     const tApex = -vy / G;
     balls.push({ x: startX, y: startY, vx: (ax - startX) / tApex, vy, t: 0, tApex, z: 0, touched: false, scored: false, prevY: startY });
     ready = false;
+    sfx("throw");
     setTimeout(() => (ready = true), 320);
   }
 
@@ -71,6 +73,7 @@ export function start(root, { onScore, onEnd }) {
         b.scored = true;
         const pts = timeLeft <= 10 ? 3 : 2;
         score += pts;
+        sfx("score");
         onScore(score);
         netShake = 0.4;
         texts.push({ x: hx, y: rimY - 14, t: 0, s: `+${pts}`, swish: !b.touched });

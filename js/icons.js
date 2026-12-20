@@ -12,6 +12,34 @@ const PAL = {
 };
 
 export const ICONS = {
+  note: [
+    "............",
+    "......KKKK..",
+    "......KBBBK.",
+    "......KBKKBK",
+    "......KBK.KK",
+    "......KBK...",
+    "......KBK...",
+    "...KKKKBK...",
+    "..KBBBBBK...",
+    "..KBbBBBK...",
+    "...KKKKK....",
+    "............",
+  ],
+  book: [
+    "............",
+    ".KKKK..KKKK.",
+    "KPPPPKKMMMMK",
+    "KPppPKKMmmMK",
+    "KPPPPKKMMMMK",
+    "KPppPKKMmmMK",
+    "KPPPPKKMMMMK",
+    "KPPPPKKMMMMK",
+    "KDDDDKKmmmmK",
+    ".KKKKKKKKKK.",
+    "............",
+    "............",
+  ],
   hat: [
     "............",
     ".....KK.....",
