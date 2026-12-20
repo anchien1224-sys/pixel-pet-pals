@@ -173,6 +173,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .members { list-style: none; margin: 0; padding: 0; }
 .members li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .members small { color: var(--muted); margin-left: auto; font-size: 11px; }
+.guest-tag { font-style: normal; font-size: 10px; color: var(--line); background: var(--muted); padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
 .members .kick { margin: 0 0 0 6px; padding: 5px 8px; font-size: 11px; }
 
 /* 視窗 */

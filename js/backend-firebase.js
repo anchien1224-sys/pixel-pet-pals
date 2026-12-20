@@ -4,7 +4,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
-  signInAnonymously, signOut,
+  signInAnonymously, signOut, linkWithPopup,
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy,
@@ -41,6 +41,19 @@ export class FirebaseBackend {
   }
   async signInGoogle() { await signInWithPopup(this.auth, new GoogleAuthProvider()); }
   async signInGuest() { await signInAnonymously(this.auth); }
+  // 訪客帳號綁定 Google：帳號不變（房間、照片都留著），之後在哪裡都能用 Google 登入同一個人
+  async linkGoogle() {
+    try {
+      const { user: u } = await linkWithPopup(this.auth.currentUser, new GoogleAuthProvider());
+      this.user = { uid: u.uid, name: u.displayName || "", isAnon: u.isAnonymous };
+      return this.user;
+    } catch (e) {
+      if (e.code === "auth/credential-already-in-use" || e.code === "auth/email-already-in-use")
+        throw new Error("這個 Google 帳號已經有自己的遊戲帳號了。可以先登出、改用 Google 登入，再把這個訪客帳號從房間移出。");
+      if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") throw new Error("取消綁定了");
+      throw e;
+    }
+  }
   async signOut() { await signOut(this.auth); }
 
   // ---------- 使用者資料 ----------
@@ -80,6 +93,11 @@ export class FirebaseBackend {
     });
     await this.saveProfile({ roomId: code, name: myName });
     return code;
+  }
+
+  // 在房間裡記下我的帳號類型（好友列表用來標示「訪客」）
+  async setMyGuest(roomId, guest) {
+    await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.guest`]: guest });
   }
 
   // 把別的成員移出房間（例如重複加入的帳號）

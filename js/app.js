@@ -129,6 +129,9 @@ function enterRoom(roomId) {
     }
     const prev = state.room;
     state.room = room; serverRoom = room;
+    // 記下我是不是訪客，好友列表才分得出重複加入的帳號
+    const me = room.memberInfo?.[state.user.uid];
+    if (state.backend.setMyGuest && me && me.guest !== !!state.user.isAnon) state.backend.setMyGuest(roomId, !!state.user.isAnon).catch(() => {});
     if (!$("#screen-main").classList.contains("active")) show("screen-main");
     renderRoom(prev);
   }, (e) => { onErr(e); show("screen-setup"); }));
@@ -165,6 +168,7 @@ function renderRoom(prev) {
   renderDecor();
   renderGames();
   refreshAvatars();
+  renderAccount();
   renderMachineCoins();
   renderPet();
   renderMembers();
@@ -239,6 +243,11 @@ function renderMembers() {
     name.textContent = info.name + (uid === state.user.uid ? "（我）" : "");
     // 舊房間沒有 feeds 欄位，就用載入的照片數
     const feeds = info.feeds ?? state.posts.filter((p) => p.uid === uid).length;
+    if (info.guest && state.backend.mode !== "local") {
+      const tag = document.createElement("em");
+      tag.className = "guest-tag"; tag.textContent = "訪客";
+      name.append(tag);
+    }
     const small = document.createElement("small");
     small.textContent = `餵了 ${feeds} 次`;
     li.append(name, small);
@@ -265,6 +274,15 @@ async function kickMember(uid, name, btn) {
     await state.backend.removeMember(state.roomId, uid);
     toast(`已經把「${name}」移出房間`);
   });
+}
+
+function renderAccount() {
+  const u = state.user, local = state.backend.mode === "local";
+  $("#account-panel").classList.toggle("hidden", local || !u);
+  if (local || !u) return;
+  $("#account-text").textContent = u.isAnon ? "現在是：訪客帳號" : `現在是：Google 帳號${u.name ? `（${u.name}）` : ""}`;
+  $("#btn-link-google").classList.toggle("hidden", !u.isAnon);
+  $("#account-guest-tip").classList.toggle("hidden", !u.isAnon);
 }
 
 function avatar(uid, name) {
@@ -1586,6 +1604,12 @@ function bind() {
     state.profile.name = n;
     await state.backend.setMyName(state.roomId, n);
     toast("暱稱已更新");
+  });
+  $("#btn-link-google").onclick = (e) => run(e.target, async () => {
+    state.user = await state.backend.linkGoogle();
+    if (state.roomId) await state.backend.setMyGuest(state.roomId, false).catch(() => {});
+    renderAccount(); renderMembers();
+    toast("綁定好了！之後在哪裡用 Google 登入都是同一個人");
   });
   $("#btn-avatar").onclick = () => { $("#avatar-input").value = ""; $("#avatar-input").click(); };
   $("#avatar-input").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; onAvatarChosen(f); };
