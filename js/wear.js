@@ -7,7 +7,8 @@
 //  price:  商店價格（0 = 不在商店賣）
 //  prize:  "gacha" = 只有扭蛋機轉得到；rarity = 稀有度
 //  season: 季節限定（格式和家具一樣）
-//  頭飾的欄位：rows 字元畫（寬度用偶數才會置中）、ov 最下面幾排疊在頭上、dx 往右偏幾格
+//  頭飾的欄位：rows 字元畫（寬度用偶數才會置中）、ov 最下面幾排疊在頭上（負數 = 飄在頭上）、dx 往右偏幾格
+//  眼鏡的欄位：frame 鏡框色、fill 鏡片色（fillL / fillR 左右分開）、hi 反光
 // ============================================================
 
 const PAL = {
@@ -16,6 +17,7 @@ const PAL = {
   R: "#ff5d73", r: "#c23a52",
   Y: "#ffd84d", y: "#e0a82e",
   B: "#6fc3ff", G: "#7cdc8c", N: "#3a3747",
+  M: "#9b6bd6", m: "#c49cf0", c: "#fff3a8",
 };
 
 export const WEAR = [
@@ -42,6 +44,38 @@ export const WEAR = [
     "KWWWWWWWWK",
   ] },
   { id: "glasses", name: "圓框眼鏡", slot: "face", price: 100, frame: "#8a5a2e" },
+  { id: "redglasses", name: "紅框眼鏡", slot: "face", price: 80, frame: "#ff5d73" },
+  { id: "strawhat", name: "草帽", slot: "head", price: 90, ov: 3, rows: [
+    "...KKKKKK...",
+    "..KyYYYYyK..",
+    "..KRRRRRRK..",
+    "KKyYYYYYYyKK",
+    "KYYYYYYYYYYK",
+    "KKKKKKKKKKKK",
+  ] },
+  { id: "bunny", name: "兔耳髮箍", slot: "head", price: 100, ov: 1, rows: [
+    "..KK....KK..",
+    ".KWWK..KWWK.",
+    ".KWPK..KPWK.",
+    ".KWWK..KWWK.",
+    "KDDDDDDDDDDK",
+  ] },
+  { id: "chef", name: "廚師帽", slot: "head", price: 110, ov: 2, rows: [
+    ".KK.KK.KK.",
+    "KWWKWWKWWK",
+    "KWWWWWWWWK",
+    ".KWWWWWWK.",
+    ".KwwwwwwK.",
+    ".KKKKKKKK.",
+  ] },
+  { id: "frog", name: "青蛙帽", slot: "head", price: 130, ov: 3, rows: [
+    ".KKK....KKK.",
+    "KWNWK..KWNWK",
+    "KWWWKKKKWWWK",
+    "KGGGGGGGGGGK",
+    "KGGGGGGGGGGK",
+    "KKKKKKKKKKKK",
+  ] },
   { id: "santa", name: "聖誕帽", slot: "head", price: 150, ov: 1, dx: 1, season: { from: "12-01", to: "12-31", label: "聖誕節" }, rows: [
     "......KK..",
     ".....KWWK.",
@@ -59,6 +93,28 @@ export const WEAR = [
     ".KGBK.",
     "KBGBGK",
     "KKKKKK",
+  ] },
+  { id: "starclip", name: "星星髮夾", slot: "head", price: 0, prize: "gacha", rarity: "common", ov: 2, dx: 3, rows: [
+    "..KK..",
+    "KKYYKK",
+    "KYYYYK",
+    ".KYYK.",
+    "KYKKYK",
+    "KK..KK",
+  ] },
+  { id: "3d", name: "3D 眼鏡", slot: "face", price: 0, prize: "gacha", rarity: "common", frame: "#fff6e6", fillL: "#ff5d73", fillR: "#6fc3ff" },
+  { id: "wizard", name: "魔法帽", slot: "head", price: 0, prize: "gacha", rarity: "rare", ov: 2, rows: [
+    ".......KK...",
+    "......KMMK..",
+    ".....KMMK...",
+    "....KMcMMK..",
+    "...KMMMMMMK.",
+    "..KMMMcMMMMK",
+    "KmmmmmmmmmmK",
+  ] },
+  { id: "halo", name: "天使光環", slot: "head", price: 0, prize: "gacha", rarity: "super", ov: 0, rows: [
+    "KcYYYYYYcK",
+    ".KKKKKKKK.",
   ] },
   { id: "catears", name: "貓耳髮箍", slot: "head", price: 0, prize: "gacha", rarity: "rare", ov: 1, rows: [
     "KK........KK",
@@ -107,15 +163,16 @@ function drawGlasses(rows, g, px) {
     e.x0 = Math.min(e.x0, x); e.x1 = Math.max(e.x1, x); e.y0 = Math.min(e.y0, y); e.y1 = Math.max(e.y1, y);
   }));
   if (!eyes[0] || !eyes[1]) return; // 蛋、墓碑沒有眼睛
-  for (const e of eyes) {
+  eyes.forEach((e, i) => {
     const L = e.x0 - 1, R = e.x1 + 1, T = e.y0 - 1, B = e.y1 + 1;
+    const fill = (i === 0 ? g.fillL : g.fillR) || g.fill; // 3D 眼鏡左右顏色不一樣
     for (let x = L; x <= R; x++) for (let y = T; y <= B; y++) {
       const edge = x === L || x === R || y === T || y === B;
       if (edge) px(x, y, g.frame);
-      else if (g.fill) px(x, y, g.fill);
+      else if (fill) px(x, y, fill);
     }
     if (g.hi) px(e.x0, e.y0, g.hi);
-  }
+  });
   // 中間的鼻樑
   const y = eyes[0].y0;
   for (let x = eyes[0].x1 + 2; x < eyes[1].x0 - 1; x++) px(x, y, g.frame);
