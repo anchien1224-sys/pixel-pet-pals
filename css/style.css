@@ -304,16 +304,17 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .bk-side b { font-size: 18px; }
 .bk-side .ab { margin-top: 10px; height: 38px; }
 .bk-side .ab span { font-size: 13px; }
-/* 操作鈕：左手 ◀ ▶，右手 旋轉（上）＋ ▼（左下，點兩下直接到底），跟手機上常見的方塊遊戲一樣 */
+/* 操作鈕：左手 ◀ ▶，右手 ▼（點兩下直接到底）＋ 旋轉，排成一排讓方塊區大一點，跟手機上常見的方塊遊戲一樣 */
 .arcade-deck.bk-pad { --rb: 68px; grid-template-columns: var(--rb) var(--rb) 1fr var(--rb) var(--rb);
-  grid-template-rows: calc(var(--rb) * .55) calc(var(--rb) * .55) var(--rb); gap: 0 10px; padding: 10px 14px 14px; align-items: center; justify-items: center; }
+  grid-template-rows: var(--rb); gap: 0 10px; padding: 10px 14px; align-items: center; justify-items: center; }
+.bk-pad .rb { grid-row: 1; }
 .bk-pad .rb { --pixc: polygon(66.67% 0, 66.67% 8.33%, 83.33% 8.33%, 83.33% 16.67%, 91.67% 16.67%, 91.67% 33.33%, 100% 33.33%, 100% 66.67%, 91.67% 66.67%, 91.67% 83.33%, 83.33% 83.33%, 83.33% 91.67%, 66.67% 91.67%, 66.67% 100%, 33.33% 100%, 33.33% 91.67%, 16.67% 91.67%, 16.67% 83.33%, 8.33% 83.33%, 8.33% 66.67%, 0 66.67%, 0 33.33%, 8.33% 33.33%, 8.33% 16.67%, 16.67% 16.67%, 16.67% 8.33%, 33.33% 8.33%, 33.33% 0);
   width: var(--rb); height: var(--rb); padding: 4px; clip-path: var(--pixc); }
 .bk-pad .rb span { clip-path: var(--pixc); font-size: 22px; }
-.bk-pad .rb-left { grid-column: 1; grid-row: 2 / 4; align-self: end; }
-.bk-pad .rb-right { grid-column: 2; grid-row: 2 / 4; align-self: end; }
-.bk-pad .rb-rot { grid-column: 5; grid-row: 1 / 3; align-self: start; }
-.bk-pad .rb-down { grid-column: 4; grid-row: 3; }
+.bk-pad .rb-left { grid-column: 1; }
+.bk-pad .rb-right { grid-column: 2; }
+.bk-pad .rb-down { grid-column: 4; }
+.bk-pad .rb-rot { grid-column: 5; }
 .bk-pad .ab .ic { width: 24px; height: 24px; }
 
 /* 投籃機 */
