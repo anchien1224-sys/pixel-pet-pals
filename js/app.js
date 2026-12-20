@@ -407,9 +407,35 @@ function pickFromGallery() {
 
 function stopCamStream() {
   cam.token++;
+  clearTimeout(cam.parkTimer);
   cam.stream?.getTracks().forEach((t) => t.stop());
   cam.stream = null;
   $("#cam-video").srcObject = null;
+}
+
+// iPhone 每次重新開相機都會再問一次權限，所以關掉相機時先把鏡頭「暫停」幾分鐘，
+// 這段時間內再打開就直接接著用，不會再跳出詢問
+const CAM_PARK_MS = 5 * 60 * 1000;
+function parkCamStream() {
+  if (!cam.stream) return;
+  cam.token++;
+  cam.stream.getTracks().forEach((t) => (t.enabled = false));
+  $("#cam-video").pause();
+  clearTimeout(cam.parkTimer);
+  cam.parkTimer = setTimeout(stopCamStream, CAM_PARK_MS);
+}
+function resumeParkedStream() {
+  const st = cam.stream;
+  if (!st || cam.streamFacing !== cam.facing || !st.getVideoTracks().some((t) => t.readyState === "live")) return false;
+  clearTimeout(cam.parkTimer);
+  st.getTracks().forEach((t) => (t.enabled = true));
+  $("#cam-msg").classList.add("hidden");
+  $("#cam-led").classList.remove("off");
+  const v = $("#cam-video");
+  if (v.srcObject !== st) v.srcObject = st;
+  setZoom(cam.zoom);
+  v.play().catch(() => {});
+  return true;
 }
 
 function camFail(text) {
@@ -421,6 +447,7 @@ function camFail(text) {
 }
 
 async function startCamStream() {
+  if (resumeParkedStream()) return;
   stopCamStream();
   const my = cam.token;
   $("#cam-msg").classList.add("hidden");
@@ -431,7 +458,7 @@ async function startCamStream() {
       video: { facingMode: { ideal: cam.facing }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false,
     });
     if (my !== cam.token || !cam.open) { stream.getTracks().forEach((t) => t.stop()); return; }
-    cam.stream = stream;
+    cam.stream = stream; cam.streamFacing = cam.facing;
     const v = $("#cam-video");
     v.srcObject = stream;
     setZoom(cam.zoom);
@@ -448,7 +475,7 @@ async function startCamStream() {
 
 function closeCamera() {
   cam.open = false;
-  stopCamStream();
+  parkCamStream();
   $("#cam").classList.remove("open");
 }
 
@@ -1561,8 +1588,8 @@ function bind() {
   bindPinch();
   // 切到別的 App 時先關掉相機，回來再打開
   document.addEventListener("visibilitychange", () => {
-    if (!cam.open) return;
-    if (document.hidden) stopCamStream(); else startCamStream();
+    if (document.hidden) { if (cam.stream) stopCamStream(); }
+    else if (cam.open) startCamStream();
   });
   $("#btn-feed-go").onclick = doFeed;
   $("#btn-lv-ok").onclick = () => $("#modal-level").classList.remove("open");
