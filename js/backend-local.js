@@ -3,7 +3,7 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
@@ -111,6 +111,13 @@ export class LocalBackend {
   async buyWear(roomId, id) { this._roomOp(roomId, (r) => applyBuyWear(r, id)); }
   async setWear(roomId, slot, id) { this._roomOp(roomId, (r) => applySetWear(r, slot, id)); }
   async setSpecies(roomId, sp) { this._roomOp(roomId, (r) => applySetSpecies(r, sp)); }
+  async checkin(roomId) {
+    const room = this.data.rooms[roomId];
+    const { patch, result } = applyCheckin(room, this.user.uid, this.now ? this.now() : Date.now());
+    Object.assign(room, patch);
+    this._save();
+    return result;
+  }
   async spendCoins(roomId, cost) { this._roomOp(roomId, (r) => applySpend(r, cost)); }
   async grantPrize(roomId, prize) {
     const room = this.data.rooms[roomId];

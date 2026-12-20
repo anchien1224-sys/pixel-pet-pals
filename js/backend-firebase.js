@@ -16,7 +16,7 @@ import {
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
   applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward,
-  applySpend, applyPrize,
+  applySpend, applyPrize, applyCheckin,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -238,6 +238,17 @@ export class FirebaseBackend {
     return runTransaction(this.db, async (tx) => {
       const snap = await tx.get(ref);
       const { patch, result } = applyPrize(snap.data(), prize, { uid: this.user.uid, id: randomCode(8) });
+      tx.update(ref, patch);
+      return result;
+    });
+  }
+
+  // ---------- 每日簽到 ----------
+  async checkin(roomId) {
+    const ref = doc(this.db, "rooms", roomId);
+    return runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      const { patch, result } = applyCheckin(snap.data(), this.user.uid);
       tx.update(ref, patch);
       return result;
     });

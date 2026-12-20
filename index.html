@@ -131,6 +131,7 @@
       <!-- 任務 -->
       <div class="view" id="view-missions">
         <div class="scroll pad">
+          <div class="panel checkin" id="checkin-panel"></div>
           <h2 class="title"><i class="ic ic-scroll"></i> 今日任務</h2>
           <p class="tiny" id="mission-reset">—</p>
           <div id="mission-list"></div>
@@ -142,6 +143,7 @@
               <li>超過 3 天沒人餵，寵物會變虛弱</li>
               <li>超過 7 天沒人餵，會變成墓碑，要花 50 金幣復活</li>
               <li>每天 3 個任務，每完成一個（每人各自計算）全房間 +10 金幣</li>
+              <li>每天簽到一次（每人各自簽）可以領金幣，連續 7 天大獎 50 金幣</li>
               <li>金幣可以在商店買家具、壁紙、地板布置房間，或用來復活寵物</li>
               <li>寵物會在房間裡走來走去，有懶骨頭、椅子會坐上去，有床會去睡覺。點一下家具，牠就會過去</li>
             </ul>
@@ -342,6 +344,11 @@
         <button class="btn primary" id="btn-storage-close">關閉</button>
       </div>
     </div>
+  </div>
+
+  <!-- 每日簽到（每天第一次打開跳出來） -->
+  <div class="modal" id="modal-checkin">
+    <div class="modal-box center checkin" id="checkin-modal-box"></div>
   </div>
 
   <!-- 確認視窗 -->

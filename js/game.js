@@ -120,6 +120,30 @@ export const MISSION_POOL = [
   { id: "flower",  text: "拍一朵花" },
 ];
 
+// ---------------- 每日簽到 ----------------
+// 每個人每天簽到一次，金幣進全房間；連續簽到第 7 天是大獎，之後重新從第 1 天算
+export const CHECKIN_REWARDS = [5, 5, 10, 10, 15, 20, 50];
+
+// 我的簽到狀態：今天簽了沒、連續幾天、今天（或下一次）是 7 天裡的第幾天
+export function checkinStatus(room, uid, now = Date.now()) {
+  const prev = (room.checkin || {})[uid];
+  const today = todayKey(now), yesterday = todayKey(now - 86400000);
+  const done = prev?.day === today;
+  const streak = done ? prev.streak : prev?.day === yesterday ? prev.streak : 0; // 到目前為止連續幾天
+  const day = done ? ((streak - 1) % 7) + 1 : (streak % 7) + 1; // 今天是第幾天（1～7）
+  return { done, streak, day, reward: CHECKIN_REWARDS[day - 1] };
+}
+
+export function applyCheckin(room, uid, now = Date.now()) {
+  const st = checkinStatus(room, uid, now);
+  if (st.done) throw new Error("今天已經簽到過了，明天再來！");
+  const streak = st.streak + 1;
+  return {
+    patch: { coins: (room.coins || 0) + st.reward, checkin: { ...(room.checkin || {}), [uid]: { day: todayKey(now), streak } } },
+    result: { reward: st.reward, streak, day: st.day },
+  };
+}
+
 export function todayKey(now = Date.now()) {
   const d = new Date(now);
   const p = (n) => String(n).padStart(2, "0");

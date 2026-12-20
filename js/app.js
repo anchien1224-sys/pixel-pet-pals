@@ -4,7 +4,7 @@
 import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
-  xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS,
+  xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS,
   furnitureOf, clampPos as clampPosLocal, ownsDecor, ownsWear,
   applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies,
 } from "./game.js";
@@ -168,6 +168,7 @@ function enterRoom(roomId) {
     if (state.backend.setMyGuest && me && me.guest !== !!state.user.isAnon) state.backend.setMyGuest(roomId, !!state.user.isAnon).catch(() => {});
     if (!$("#screen-main").classList.contains("active")) show("screen-main");
     renderRoom(prev);
+    if (!prev) maybeAskCheckin();
   }, (e) => { onErr(e); show("screen-setup"); }));
   state.unsub.push(state.backend.watchPosts(roomId, (posts) => { state.posts = posts; renderFeed(); }, onErr));
   loadMissionDone();
@@ -208,6 +209,7 @@ function renderRoom(prev) {
   renderMembers();
   renderFurniture();
   renderShop();
+  renderMissions();
   renderSpeciesPicker($("#set-species"), r.species || "mochi", (id) => {
     if (id !== (state.room.species || "mochi")) {
       optimistic(applySetSpecies(state.room, id), () => state.backend.setSpecies(state.roomId, id)).catch(toastErr);
@@ -741,6 +743,70 @@ function refreshTimes(root = document) {
 }
 
 // ---------------- 任務 ----------------
+// ---------------- 每日簽到 ----------------
+function fillCheckin(box, inModal) {
+  const st = checkinStatus(state.room, state.user.uid);
+  // 這一輪 7 天裡已經簽到過的天數
+  const got = st.done ? st.day : st.day - 1;
+  box.innerHTML = `<h3><span>${ic("star")} 每日簽到</span><small></small></h3><div class="ck-days"></div>
+    <p class="tiny"></p><button class="btn wide"></button>`;
+  box.querySelector("h3 small").textContent = st.streak ? `連續 ${st.streak} 天` : "";
+  const days = box.querySelector(".ck-days");
+  CHECKIN_REWARDS.forEach((c, i) => {
+    const d = document.createElement("div");
+    d.className = "ck-day" + (i < got ? " got" : "") + (!st.done && i === st.day - 1 ? " now" : "") + (i === 6 ? " big" : "");
+    d.innerHTML = `第${i + 1}天${i === 6 ? ic("gacha") : COIN}<b>${c}</b>${i < got ? `<span class="ck-check">${ic("check")}</span>` : ""}`;
+    days.append(d);
+  });
+  const btn = box.querySelector(".btn"), tip = box.querySelector(".tiny");
+  tip.textContent = st.done ? "今天簽到過了，明天再來！" : "每天簽到一次，金幣存進房間。連續 7 天有大獎，中斷就從第 1 天重新算。";
+  if (st.done) {
+    btn.textContent = inModal ? "好" : `明天可以領 ${CHECKIN_REWARDS[st.day % 7]} 金幣`;
+    btn.disabled = !inModal;
+    btn.onclick = () => $("#modal-checkin").classList.remove("open");
+  } else {
+    btn.classList.add("primary");
+    btn.textContent = `簽到！領 ${st.reward} 金幣`;
+    btn.onclick = () => doCheckin(btn);
+  }
+}
+
+function renderCheckin() {
+  if (!state.room || !state.user) return;
+  fillCheckin($("#checkin-panel"), false);
+  if ($("#modal-checkin").classList.contains("open") && !$("#checkin-modal-box .ck-got")) fillCheckin($("#checkin-modal-box"), true);
+}
+
+async function doCheckin(btn) {
+  btn.disabled = true;
+  try {
+    const res = await state.backend.checkin(state.roomId);
+    sfx(res.day === 7 ? "super" : "coin");
+    toast(res.day === 7 ? `連續 7 天大獎！+${res.reward} 金幣` : `簽到成功！+${res.reward} 金幣`);
+    const box = $("#checkin-modal-box");
+    if ($("#modal-checkin").classList.contains("open")) {
+      // 視窗裡顯示領到多少，按「好」關掉
+      setTimeout(() => {
+        fillCheckin(box, true);
+        const got = document.createElement("div");
+        got.className = "ck-got";
+        got.innerHTML = `${ic("coin")} +${res.reward}${res.day === 7 ? "　大獎！" : ""}`;
+        box.querySelector(".ck-days").after(got);
+      }, 50);
+    }
+  } catch (e) { toastErr(e); btn.disabled = false; }
+}
+
+// 每天第一次進房間、還沒簽到，就跳出簽到視窗（每支手機每天只跳一次）
+function maybeAskCheckin() {
+  if (!state.room || checkinStatus(state.room, state.user.uid).done) return;
+  const k = "pp_ck_ask_" + state.user.uid;
+  if (store(k) === todayKey()) return;
+  store(k, todayKey());
+  fillCheckin($("#checkin-modal-box"), true);
+  setTimeout(() => $("#modal-checkin").classList.add("open"), 400);
+}
+
 function renderMissions() {
   if (!state.roomId) return;
   const list = $("#mission-list");
@@ -764,6 +830,8 @@ function renderMissions() {
     }
     list.append(el);
   });
+  renderCheckin();
+  if (state.room && !checkinStatus(state.room, state.user.uid).done) left++;
   const badge = $("#mission-badge");
   badge.textContent = left;
   badge.classList.toggle("hidden", left === 0);
@@ -1818,6 +1886,8 @@ function bind() {
   petSchedule();
   $("#btn-edit-done").onclick = () => setEditing(false);
   $("#btn-storage").onclick = openStorage;
+  // 簽到視窗：點旁邊空白處也可以關掉（之後到「任務」頁還能簽）
+  $("#modal-checkin").addEventListener("click", (e) => { if (e.target.id === "modal-checkin") e.currentTarget.classList.remove("open"); });
   $("#btn-storage-close").onclick = () => $("#modal-storage").classList.remove("open");
   $("#btn-flip").onclick = (e) => run(e.target, async () => {
     const f = furnitureOf(state.room).find((x) => x.id === selectedId);

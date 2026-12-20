@@ -257,6 +257,22 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .store-row span { flex: 1; }
 .sound-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; }
 .sound-row .btn.toggle { margin: 0; min-width: 72px; padding: 6px 12px; font-size: 13px; }
+/* 每日簽到 */
+.checkin h3 { display: flex; justify-content: space-between; align-items: baseline; }
+.checkin h3 small { color: var(--muted); font-size: 12px; font-weight: normal; }
+.ck-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px 0; }
+.ck-day { background: var(--bg); padding: 6px 0 5px; text-align: center; font-size: 11px; color: var(--muted); box-shadow: 0 0 0 2px var(--line); position: relative; }
+.ck-day .ic { width: 16px; height: 16px; display: block; margin: 3px auto; }
+.ck-day b { display: block; color: var(--yellow); font-size: 12px; }
+.ck-day.got > :not(.ck-check) { opacity: .4; }
+.ck-check { position: absolute; inset: 0; display: grid; place-items: center; }
+.ck-day .ck-check .ic { width: 24px; height: 24px; margin: 0; }
+.ck-day.now { background: #4a3f7a; color: var(--text); box-shadow: 0 0 0 2px var(--yellow); animation: bob 1s steps(2) infinite; }
+.ck-day.big { background: #5a3f2a; }
+.ck-day.big.now { background: #7a5a2a; }
+.checkin .btn { margin-top: 4px; }
+.ck-got { font-size: 22px; color: var(--yellow); margin: 6px 0; }
+
 /* 圖鑑 */
 .book-total { font-size: 16px; color: var(--yellow); margin: 8px 0 2px; }
 .book-sec h3 { display: flex; justify-content: space-between; margin-top: 16px; }
