@@ -125,13 +125,15 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 
 /* 動態牆 */
 .post { background: var(--panel); margin-bottom: 18px; box-shadow: 0 0 0 var(--px) var(--line); }
-.post-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.post-head { display: flex; align-items: center; gap: 14px; padding: 14px 14px 12px; }
 .avatar { width: 32px; height: 32px; display: grid; place-items: center; color: var(--line); font-size: 16px; flex: none;
   box-shadow: 0 0 0 2px var(--line); }
 .post-meta { flex: 1; min-width: 0; }
-.post-meta b { display: block; }
-.post-meta small { color: var(--muted); font-size: 11px; }
-.tag { display: inline-block; background: var(--yellow); color: var(--line); font-size: 11px; padding: 2px 6px; margin-top: 2px; }
+.post-meta b { display: block; margin-bottom: 6px; line-height: 1.2; }
+.post-meta small { color: var(--muted); font-size: 11px; vertical-align: middle; }
+.post-meta .tag { margin: 0 0 0 10px; vertical-align: middle; }
+.tag { display: inline-block; background: var(--yellow); color: var(--line); font-size: 11px; padding: 3px 8px; margin-top: 2px; line-height: 16px; }
+.tag .ic { margin-right: 3px; }
 .post-img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: var(--line); }
 .post-cap { padding: 10px 12px 0; line-height: 1.5; word-break: break-word; }
 .post-actions { display: flex; gap: 6px; padding: 6px 8px 8px; }
