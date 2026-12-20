@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#16122a" />
   <title>50元寵物機</title>
-  <meta name="claude:search" content="50元寵物機 (50-dollar pet machine): a cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob, a black Shiba Inu, a white fancy rat or a green slime) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, a pet that walks, sits and sleeps on furniture, mini games (falling blocks, a basketball arcade and a number-guessing game) that earn coins, a claw machine and a capsule toy machine that spend coins on plushies and rare furniture, and a photo feed with likes and comments, in a dark retro style, with custom pixel-art icons and an in-app retro pixel camera for taking feeding photos." />
+  <meta name="claude:search" content="50元寵物機 (50-dollar pet machine): a cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob, a black Shiba Inu, a white fancy rat or a green slime) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, outfits for the pet (hats, hair clips and glasses), a pet that walks, sits and sleeps on furniture, mini games (falling blocks, a basketball arcade and a number-guessing game) that earn coins, a claw machine and a capsule toy machine that spend coins on plushies and rare furniture, and a photo feed with likes and comments, in a dark retro style, with custom pixel-art icons and an in-app retro pixel camera for taking feeding photos." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
@@ -159,6 +159,7 @@
             <button class="chip sel" data-sec="furni"><i class="ic ic-sofa"></i> 家具</button>
             <button class="chip" data-sec="season"><i class="ic ic-tree"></i> <span>季節限定</span></button>
             <button class="chip" data-sec="decor"><i class="ic ic-brick"></i> 壁紙地板</button>
+            <button class="chip" data-sec="wear"><i class="ic ic-hat"></i> 服裝</button>
           </div>
           <div class="shop-sec" id="sec-furni"><div class="shop-grid" id="shop-grid"></div></div>
           <div class="shop-sec hidden" id="sec-season">
@@ -170,6 +171,14 @@
             <div class="shop-grid" id="wall-grid"></div>
             <h3>地板</h3>
             <div class="shop-grid" id="floor-grid"></div>
+          </div>
+          <div class="shop-sec hidden" id="sec-wear">
+            <div class="wear-preview"><canvas id="wear-pet" width="96" height="96"></canvas><p class="tiny" id="wear-now"></p></div>
+            <h3>頭飾</h3>
+            <div class="shop-grid" id="wear-head-grid"></div>
+            <h3>眼鏡</h3>
+            <div class="shop-grid" id="wear-face-grid"></div>
+            <p class="tiny">有些服裝只有扭蛋機轉得到，轉到了就會出現在這裡。</p>
           </div>
           <div class="panel">
             <h3><i class="ic ic-box"></i> 倉庫</h3>

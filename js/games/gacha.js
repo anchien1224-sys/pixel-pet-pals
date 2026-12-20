@@ -1,6 +1,6 @@
 // ============================================================
 //  扭蛋機：投 50 金幣，轉三下旋鈕，掉出一顆扭蛋，點開看看是什麼！
-//  普通 60%（一般家具）、稀有 30%、超稀有 10%（金色扭蛋）
+//  普通 60%（一般家具、派對帽）、稀有 30%、超稀有 10%（金色扭蛋）
 // ============================================================
 import { rollGacha, GACHA_COST, RARITY } from "../game.js";
 import { pixelCanvas } from "./pixel.js";
@@ -8,7 +8,7 @@ import { pixelCanvas } from "./pixel.js";
 export const info = {
   id: "gacha",
   name: "扭蛋機",
-  desc: `投 ${GACHA_COST} 金幣轉一顆扭蛋！會開出家具，還有只有扭蛋才有的稀有家具和壁紙。`,
+  desc: `投 ${GACHA_COST} 金幣轉一顆扭蛋！會開出家具，還有只有扭蛋才有的稀有家具、壁紙和寵物服裝。`,
   machine: true,
   cost: GACHA_COST,
 };

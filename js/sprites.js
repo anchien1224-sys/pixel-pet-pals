@@ -4,6 +4,8 @@
 //  想新增寵物種類？在 SPECIES 裡照格式多加一種。
 // ============================================================
 
+import { drawWear } from "./wear.js";
+
 // 所有種類共用的顏色
 const BASE_PALETTE = {
   K: "#1a1423", // 外框
@@ -281,7 +283,8 @@ export function speciesOf(id) { return SPECIES[id] || SPECIES.mochi; }
 // 把字元畫成 canvas
 //   weak=true   顏色變灰暗、眼睛半閉
 //   closed=true 閉眼（睡覺）
-export function drawSprite(canvas, key, { weak = false, closed = false, species = "mochi" } = {}) {
+//   wear={ head, face } 戴上的服裝（看 wear.js）
+export function drawSprite(canvas, key, { weak = false, closed = false, species = "mochi", wear = null } = {}) {
   const sp = speciesOf(species);
   const rows = key === "dead" ? DEAD : sp.sprites[key];
   const pal = { ...BASE_PALETTE, ...sp.palette };
@@ -311,6 +314,7 @@ export function drawSprite(canvas, key, { weak = false, closed = false, species 
     }
     void top;
   }
+  if (key !== "dead") drawWear(rows, wear, (x, y, col) => px(x, y, weak ? desat(col) : col));
 }
 
 function desat(hex) {

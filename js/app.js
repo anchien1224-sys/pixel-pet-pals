@@ -5,10 +5,11 @@ import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
   xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS,
-  furnitureOf, clampPos as clampPosLocal, ownsDecor,
+  furnitureOf, clampPos as clampPosLocal, ownsDecor, ownsWear,
 } from "./game.js";
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
 import { WALLS, FLOORS, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
+import { WEAR, WEAR_BY_ID, SLOTS } from "./wear.js";
 import { GAMES, GAME_DAILY_CAP, CLAW_PRIZES, GACHA_PRIZES, RARITY, prizeInfo } from "./game.js";
 import * as blocksGame from "./games/blocks.js";
 import * as hoopsGame from "./games/hoops.js";
@@ -170,7 +171,7 @@ function renderPet() {
   const stage = stageOf(r.level);
   const dead = health.id === "dead", weak = health.id === "weak";
   const cv = $("#pet-canvas");
-  drawSprite(cv, dead ? "dead" : stage.id, { weak, closed: pet.mode === "sleep", species: r.species });
+  drawSprite(cv, dead ? "dead" : stage.id, { weak, closed: pet.mode === "sleep", species: r.species, wear: r.wear });
   cv.classList.toggle("bob", !dead && !weak && !cv.classList.contains("eat") && !cv.classList.contains("walk") && pet.mode !== "sleep");
   cv.classList.toggle("weak", weak);
 
@@ -271,7 +272,7 @@ function camFail(text) {
   $("#cam-msg").classList.remove("hidden");
   $("#cam-led").classList.add("off");
   $("#cam-flip").disabled = true;
-  if (state.room) drawSprite($("#cam-pet"), stageOf(state.room.level).id, { species: state.room.species, closed: true });
+  if (state.room) drawSprite($("#cam-pet"), stageOf(state.room.level).id, { species: state.room.species, closed: true, wear: state.room.wear });
 }
 
 async function startCamStream() {
@@ -405,7 +406,7 @@ function playEat(text, result) {
 }
 
 function showLevelUp(result) {
-  drawSprite($("#lv-canvas"), result.stage.id, { species: state.room.species });
+  drawSprite($("#lv-canvas"), result.stage.id, { species: state.room.species, wear: state.room.wear });
   $("#lv-title").innerHTML = result.evolved ? `${ic("star")} 進化了！ ${ic("star")}` : `${ic("up")} 升級了！`;
   $("#lv-text").textContent = result.evolved
     ? `${state.room.petName} 長成「${result.stage.name}」了！（Lv.${result.level}）`
@@ -780,6 +781,8 @@ function renderShop() {
     });
   });
 
+  renderWearShop();
+
   // 倉庫
   const list = $("#storage-list");
   list.innerHTML = "";
@@ -800,6 +803,71 @@ function renderShop() {
     });
     row.append(cv, name, btn);
     list.append(row);
+  });
+}
+
+// ---------------- 服裝 ----------------
+// 預覽用的階段：蛋沒有眼睛，所以眼鏡改用幼年的樣子給大家看
+function wearStage(room, slot) {
+  const st = stageOf(room.level).id;
+  return st === "egg" && slot === "face" ? "baby" : st;
+}
+
+function renderWearShop() {
+  const room = state.room, wear = room.wear || {};
+  drawSprite($("#wear-pet"), stageOf(room.level).id, { species: room.species, wear });
+  const on = Object.keys(SLOTS).map((k) => WEAR_BY_ID[wear[k]]?.name).filter(Boolean);
+  $("#wear-now").textContent = on.length ? `${room.petName} 現在戴著：${on.join("、")}` : `${room.petName} 現在什麼都沒戴`;
+  for (const slot of Object.keys(SLOTS)) {
+    const grid = $(`#wear-${slot}-grid`);
+    // 扭蛋限定的：轉到了才會出現
+    const list = WEAR.filter((w) => w.slot === slot && (!w.prize || ownsWear(room, w.id)))
+      .sort((a, b) => !!a.season - !!b.season);
+    const order = [room.species, wearStage(room, slot), ...list.map((w) => w.id)].join();
+    if (grid.dataset.order !== order) {
+      grid.innerHTML = ""; grid.dataset.order = order;
+      list.forEach((w) => {
+        const card = shopCard(w.name, w.price, (thumb) => {
+          const cv = document.createElement("canvas");
+          cv.width = cv.height = 64; cv.style.width = cv.style.height = "80px";
+          drawSprite(cv, wearStage(room, slot), { species: room.species, wear: { [slot]: w.id } });
+          thumb.append(cv);
+        });
+        card.dataset.id = w.id;
+        const btn = card.querySelector(".btn");
+        btn.onclick = () => buyWear(w.id, btn);
+        grid.append(card);
+      });
+    }
+    grid.querySelectorAll(".shop-item").forEach((card) => {
+      const w = WEAR_BY_ID[card.dataset.id];
+      const have = ownsWear(room, w.id), worn = wear[slot] === w.id, available = inSeason(w.season);
+      setSeasonTag(card, w.season);
+      card.querySelector(".price").innerHTML = w.prize ? `扭蛋限定・<span style="color:${RARITY[w.rarity].color}">${RARITY[w.rarity].name}</span>` : `${COIN} ${w.price}`;
+      card.querySelector(".owned").textContent = ""; // 按鈕已經寫「戴上 / 脫下」了
+      card.classList.toggle("current", worn);
+      card.classList.toggle("locked", !have && !available);
+      const btn = card.querySelector(".btn");
+      if (worn) { btn.textContent = "脫下"; btn.disabled = false; btn.classList.remove("primary"); }
+      else if (have) { btn.textContent = "戴上"; btn.disabled = false; btn.classList.add("primary"); }
+      else setBuyBtn(btn, room.coins, w.price, available ? "購買" : "還沒開賣");
+    });
+  }
+}
+
+async function buyWear(id, btn) {
+  const w = WEAR_BY_ID[id], room = state.room;
+  if ((room.wear || {})[w.slot] === id) {
+    return run(btn, async () => { await state.backend.setWear(state.roomId, w.slot, null); toast(`把「${w.name}」脫下來了`); });
+  }
+  if (!ownsWear(room, id)) {
+    if (room.coins < w.price) return toast(`金幣不夠，還差 ${w.price - room.coins} 金幣`);
+    if (!(await ask(`要花 ${w.price} 金幣買「${w.name}」給 ${room.petName} 嗎？`, "買！"))) return;
+  }
+  await run(btn, async () => {
+    if (ownsWear(state.room, id)) await state.backend.setWear(state.roomId, w.slot, id);
+    else await state.backend.buyWear(state.roomId, id);
+    toast(`${state.room.petName} 戴上「${w.name}」了！`);
   });
 }
 
@@ -1119,7 +1187,7 @@ function makePetCanvas(size = 192) {
   cv.width = cv.height = size;
   cv.className = "pet-canvas";
   const r = state.room, h = healthOf(r).id;
-  drawSprite(cv, h === "dead" ? "dead" : stageOf(r.level).id, { species: r.species, weak: h === "weak" });
+  drawSprite(cv, h === "dead" ? "dead" : stageOf(r.level).id, { species: r.species, weak: h === "weak", wear: r.wear });
   return cv;
 }
 
@@ -1210,7 +1278,13 @@ async function grantPrize(prize) {
   const thumb = $("#prize-thumb");
   thumb.innerHTML = ""; thumb.style.background = "";
   if (p.kind === "decor") thumb.style.background = p.def.bg;
-  else {
+  else if (p.kind === "wear") {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 64; cv.style.width = cv.style.height = "96px";
+    drawSprite(cv, wearStage(state.room, p.def.slot), { species: state.room.species, wear: { [p.def.slot]: p.id } });
+    cv.dataset.go = "wear";
+    thumb.append(cv);
+  } else {
     const cv = document.createElement("canvas");
     drawFurniture(cv, p.id);
     const { w, h } = furniSize(p.id), k = Math.max(2, Math.floor(Math.min(140 / w, 96 / h)));
@@ -1218,12 +1292,14 @@ async function grantPrize(prize) {
     thumb.append(cv);
   }
   const first = !!res.first;
-  $("#prize-note").textContent = p.dup ? `已經有這個${p.def.kind === "wall" ? "壁紙" : "地板"}了，換成 ${p.refund} 金幣！`
+  const kindName = p.kind === "wear" ? "服裝" : p.def.kind === "wall" ? "壁紙" : "地板";
+  $("#prize-note").textContent = p.dup ? `已經有這件${kindName}了，換成 ${p.refund} 金幣！`
     : p.full ? `家具滿了放不下，換成 ${p.refund} 金幣！`
     : p.kind === "decor" ? `到商店「壁紙地板」就可以換上！${first ? "（圖鑑新增！）" : ""}`
+    : p.kind === "wear" ? `到商店「服裝」就可以幫 ${state.room.petName} 戴上！${first ? "（圖鑑新增！）" : ""}`
     : `已經擺進房間了！${first ? "（圖鑑新增！）" : ""}`;
   $("#btn-prize-room").classList.toggle("hidden", !!(p.dup || p.full));
-  $("#btn-prize-room").textContent = p.kind === "decor" ? "去換上" : "去房間看看";
+  $("#btn-prize-room").textContent = p.kind === "decor" || p.kind === "wear" ? "去換上" : "去房間看看";
   $("#modal-prize").classList.add("open");
   return new Promise((resolve) => { prizeDone = resolve; });
 }
@@ -1233,8 +1309,9 @@ function closePrize(goRoom) {
   prizeDone?.(); prizeDone = null;
   if (goRoom) {
     closeGame();
-    if ($("#prize-thumb canvas")) switchView("view-pet");
-    else { switchView("view-shop"); $('#shop-tabs [data-sec="decor"]').click(); }
+    const cv = $("#prize-thumb canvas");
+    if (cv && !cv.dataset.go) switchView("view-pet");
+    else { switchView("view-shop"); $(`#shop-tabs [data-sec="${cv ? "wear" : "decor"}"]`).click(); }
   }
 }
 

@@ -12,6 +12,20 @@ const PAL = {
 };
 
 export const ICONS = {
+  hat: [
+    "............",
+    ".....KK.....",
+    "....KWWK....",
+    "...KKRRKK...",
+    "..KRRRRRRK..",
+    "..KRDRRDRK..",
+    ".KRRRRRRRRK.",
+    ".KRDRRDRRRK.",
+    "KWWWWWWWWWWK",
+    "KsWsWsWsWsWK",
+    ".KKKKKKKKKK.",
+    "............",
+  ],
   paw: [
     "...KK..KK...",
     "..KpPKKpPK..",

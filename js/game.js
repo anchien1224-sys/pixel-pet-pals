@@ -1,6 +1,7 @@
 import { FURNITURE, FURNI_BY_ID, MAX_FURNITURE, AREA, inSeason } from "./furniture.js";
 import { DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
 import { SPECIES } from "./sprites.js";
+import { WEAR, WEAR_BY_ID } from "./wear.js";
 // ============================================================
 //  遊戲規則（純邏輯，不碰畫面也不碰資料庫）
 //  想調整數值？改這個檔案就好。
@@ -227,6 +228,33 @@ export function applySetDecor(room, id) {
   return { [d.kind]: id };
 }
 
+// ---------------- 寵物服裝 ----------------
+export function ownsWear(room, id) {
+  const w = WEAR_BY_ID[id];
+  return !!w && (room.wearOwned || []).includes(id);
+}
+
+// 買服裝（買了就直接戴上）
+export function applyBuyWear(room, id, now = Date.now()) {
+  const w = WEAR_BY_ID[id];
+  if (!w) throw new Error("沒有這件服裝");
+  if (ownsWear(room, id)) return applySetWear(room, w.slot, id);
+  if (w.prize) throw new Error(`「${w.name}」只能從扭蛋機轉到喔`);
+  if (!inSeason(w.season, now)) throw new Error(`「${w.name}」是${w.season.label}限定，現在買不到喔`);
+  if (room.coins < w.price) throw new Error(`金幣不夠，${w.name} 要 ${w.price} 金幣`);
+  return { coins: room.coins - w.price, wearOwned: [...(room.wearOwned || []), id], wear: { ...(room.wear || {}), [w.slot]: id } };
+}
+
+// 戴上已經有的服裝；id = null 就是脫下來
+export function applySetWear(room, slot, id) {
+  if (slot !== "head" && slot !== "face") throw new Error("沒有這個位置");
+  if (id != null) {
+    if (!ownsWear(room, id)) throw new Error("還沒有這件服裝");
+    if (WEAR_BY_ID[id].slot !== slot) throw new Error("這件不是戴在這裡的");
+  }
+  return { wear: { ...(room.wear || {}), [slot]: id ?? null } };
+}
+
 export function applySetSpecies(room, species) {
   if (!SPECIES[species]) throw new Error("沒有這種寵物");
   return { species };
@@ -280,13 +308,19 @@ export function rollPlush(rand = Math.random) {
 export const GACHA_RATES = [["common", 0.6], ["rare", 0.3], ["super", 0.1]];
 export const GACHA_POOL = {
   common: ["plant", "lamp", "rug", "clock", "chair", "painting", "beanbag", "lights"].map((id) => ({ kind: "furni", id })),
-  rare: FURNITURE.filter((f) => f.prize === "gacha" && f.rarity === "rare").map((f) => ({ kind: "furni", id: f.id })),
+  rare: [
+    ...FURNITURE.filter((f) => f.prize === "gacha" && f.rarity === "rare").map((f) => ({ kind: "furni", id: f.id })),
+    ...WEAR.filter((w) => w.prize === "gacha" && w.rarity === "rare").map((w) => ({ kind: "wear", id: w.id })),
+  ],
   super: [
     ...FURNITURE.filter((f) => f.prize === "gacha" && f.rarity === "super").map((f) => ({ kind: "furni", id: f.id })),
     ...Object.values(DECOR_BY_ID).filter((d) => d.prize === "gacha").map((d) => ({ kind: "decor", id: d.id })),
+    ...WEAR.filter((w) => w.prize === "gacha" && w.rarity === "super").map((w) => ({ kind: "wear", id: w.id })),
   ],
 };
-export const GACHA_PRIZES = [...GACHA_POOL.rare, ...GACHA_POOL.super].map((p) => p.id); // 圖鑑（只算限定的）
+// 普通的扭蛋也有機會轉到服裝
+GACHA_POOL.common.push(...WEAR.filter((w) => w.prize === "gacha" && w.rarity === "common").map((w) => ({ kind: "wear", id: w.id })));
+export const GACHA_PRIZES = [...GACHA_POOL.common.filter((p) => p.kind === "wear"), ...GACHA_POOL.rare, ...GACHA_POOL.super].map((p) => p.id); // 圖鑑（只算限定的）
 
 export function rollGacha(rand = Math.random) {
   let r = rand(), rarity = "common";
@@ -296,7 +330,7 @@ export function rollGacha(rand = Math.random) {
 }
 
 export function prizeInfo(p) {
-  const def = p.kind === "decor" ? DECOR_BY_ID[p.id] : FURNI_BY_ID[p.id];
+  const def = p.kind === "decor" ? DECOR_BY_ID[p.id] : p.kind === "wear" ? WEAR_BY_ID[p.id] : FURNI_BY_ID[p.id];
   return { ...p, name: def?.name || "神秘獎品", rarity: p.rarity || def?.rarity || "common", def };
 }
 
@@ -307,7 +341,7 @@ export function applySpend(room, cost) {
   return { coins: room.coins - cost };
 }
 
-// 拿到獎品：家具直接擺進房間；重複的壁紙 / 地板、或家具滿了 → 換成金幣
+// 拿到獎品：家具直接擺進房間；重複的壁紙 / 地板 / 服裝、或家具滿了 → 換成金幣
 export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
   const p = prizeInfo(prize);
   if (!p.def) throw new Error("沒有這個獎品");
@@ -316,6 +350,10 @@ export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
   if (p.kind === "decor") {
     if (ownsDecor(room, p.id)) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, dup: true } };
     return { patch: { decorOwned: [...(room.decorOwned || []), p.id], collect }, result: { ...p } };
+  }
+  if (p.kind === "wear") {
+    if (ownsWear(room, p.id)) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, dup: true } };
+    return { patch: { wearOwned: [...(room.wearOwned || []), p.id], collect }, result: { ...p } };
   }
   const list = furnitureOf(room);
   if (list.length >= MAX_FURNITURE) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, full: true } };
