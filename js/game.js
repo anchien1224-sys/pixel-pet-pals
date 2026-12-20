@@ -150,7 +150,10 @@ export function timeAgo(ts, now = Date.now()) {
   if (s < 60) return "剛剛";
   if (s < 3600) return `${Math.floor(s / 60)} 分鐘前`;
   if (s < 86400) return `${Math.floor(s / 3600)} 小時前`;
-  return `${Math.floor(s / 86400)} 天前`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} 天前`;
+  // 超過 7 天就顯示日期；不是今年的加上年份
+  const d = new Date(ts), y = new Date(now).getFullYear();
+  return `${d.getFullYear() !== y ? d.getFullYear() + "年" : ""}${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
