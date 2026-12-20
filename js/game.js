@@ -138,8 +138,9 @@ export function applyCheckin(room, uid, now = Date.now()) {
   const st = checkinStatus(room, uid, now);
   if (st.done) throw new Error("今天已經簽到過了，明天再來！");
   const streak = st.streak + 1;
+  const best = Math.max(streak, (room.checkin || {})[uid]?.best || 0); // 最長連續紀錄（成就用）
   return {
-    patch: { coins: (room.coins || 0) + st.reward, checkin: { ...(room.checkin || {}), [uid]: { day: todayKey(now), streak } } },
+    patch: { coins: (room.coins || 0) + st.reward, checkin: { ...(room.checkin || {}), [uid]: { day: todayKey(now), streak, best } } },
     result: { reward: st.reward, streak, day: st.day },
   };
 }
@@ -301,7 +302,7 @@ export function applyGameReward(room, earnedToday, { gameId, score, coins, uid, 
   const meta = GAMES[gameId];
   if (!meta) throw new Error("沒有這個遊戲");
   const grant = Math.max(0, Math.min(Math.floor(coins), GAME_DAILY_CAP - earnedToday));
-  const patch = {};
+  const patch = { plays: { ...(room.plays || {}), [gameId]: ((room.plays || {})[gameId] || 0) + 1 } }; // 玩了幾次（成就用）
   if (grant > 0) patch.coins = room.coins + grant;
   const best = room.games?.[gameId];
   const valid = score != null && score > 0;
@@ -386,4 +387,54 @@ export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
   if (list.length >= MAX_FURNITURE) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, full: true } };
   const item = newFurniItem(p.id, { uid, id, now });
   return { patch: { furniture: [...list, item], collect }, result: { ...p, item } };
+}
+
+// ---------------- 成就徽章 ----------------
+// 整個房間共用：達成後任何一位成員都可以按「領取」，領一次就好
+// val(room, now) 算出目前的進度，到 goal 就達成
+const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
+const DAY = 86400000;
+const SUPER_IDS = new Set(GACHA_POOL.super.map((p) => p.id));
+export const ACHIEVEMENTS = [
+  { id: "feed1",    name: "第一口",   desc: "餵食 1 次",           icon: "m-feed",   goal: 1,   coins: 5,  val: (r) => r.totalFeeds || 0 },
+  { id: "feed50",   name: "小吃貨",   desc: "餵食 50 次",          icon: "m-snack",  goal: 50,  coins: 30, val: (r) => r.totalFeeds || 0 },
+  { id: "feed200",  name: "大胃王",   desc: "餵食 200 次",         icon: "m-dinner", goal: 200, coins: 80, val: (r) => r.totalFeeds || 0 },
+  { id: "lv3",      name: "破殼而出", desc: "升到 Lv.3",           icon: "egg",      goal: 3,   coins: 10, val: (r) => r.level || 1 },
+  { id: "lv6",      name: "長大了",   desc: "升到 Lv.6",           icon: "up",       goal: 6,   coins: 20, val: (r) => r.level || 1 },
+  { id: "lv15",     name: "老大哥",   desc: "升到 Lv.15",          icon: "star",     goal: 15,  coins: 50, val: (r) => r.level || 1 },
+  { id: "friends3", name: "好朋友",   desc: "房間有 3 個人",       icon: "friends",  goal: 3,   coins: 20, val: (r) => (r.members || []).length },
+  { id: "friends6", name: "滿屋子",   desc: `房間有 ${MAX_MEMBERS} 個人`, icon: "friends", goal: MAX_MEMBERS, coins: 50, val: (r) => (r.members || []).length },
+  { id: "furni10",  name: "小窩",     desc: "有 10 件家具",        icon: "sofa",     goal: 10,  coins: 20, val: (r) => furnitureOf(r).length },
+  { id: "furni25",  name: "豪宅",     desc: "有 25 件家具",        icon: "box",      goal: 25,  coins: 50, val: (r) => furnitureOf(r).length },
+  { id: "decor3",   name: "裝潢師",   desc: "買 3 種壁紙或地板",   icon: "brick",    goal: 3,   coins: 20, val: (r) => (r.decorOwned || []).length },
+  { id: "wear5",    name: "時尚達人", desc: "有 5 件服裝",         icon: "hat",      goal: 5,   coins: 30, val: (r) => (r.wearOwned || []).length },
+  { id: "prize10",  name: "扭蛋迷",   desc: "夾到或轉到 10 個獎品", icon: "gacha",   goal: 10,  coins: 30, val: (r) => sum(r.collect) },
+  { id: "super1",   name: "超級幸運", desc: "轉到超稀有",          icon: "star",     goal: 1,   coins: 50, val: (r) => Object.keys(r.collect || {}).filter((id) => SUPER_IDS.has(id)).length },
+  { id: "play20",   name: "遊戲咖",   desc: "小遊戲玩 20 次",      icon: "gamepad",  goal: 20,  coins: 20, val: (r) => sum(r.plays) },
+  { id: "records",  name: "全能選手", desc: "3 個小遊戲都有紀錄",  icon: "trophy",   goal: 3,   coins: 30, val: (r) => Object.keys(GAMES).filter((g) => r.games?.[g]).length },
+  { id: "streak7",  name: "全勤獎",   desc: "有人連續簽到 7 天",   icon: "check",    goal: 7,   coins: 30, val: (r) => Math.max(0, ...Object.values(r.checkin || {}).map((c) => c.best || c.streak || 0)) },
+  { id: "days30",   name: "滿月",     desc: "一起養 30 天",        icon: "clock",    goal: 30,  coins: 30, val: (r, now) => Math.floor((now - (r.createdAt || now)) / DAY) },
+  { id: "days100",  name: "百日紀念", desc: "一起養 100 天",       icon: "heart",    goal: 100, coins: 80, val: (r, now) => Math.floor((now - (r.createdAt || now)) / DAY) },
+  { id: "revive1",  name: "起死回生", desc: "復活寵物 1 次",       icon: "heart-off", goal: 1,  coins: 10, val: (r) => r.revives || 0 },
+];
+export const ACH_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
+
+// 每個成就的狀態：cur 進度、done 達成、claimed 已領
+export function achievementStatus(room, now = Date.now()) {
+  return ACHIEVEMENTS.map((a) => {
+    const cur = Math.max(0, a.val(room, now) || 0);
+    const claimed = !!(room.badges || {})[a.id];
+    return { ...a, cur: Math.min(cur, a.goal), done: claimed || cur >= a.goal, claimed };
+  });
+}
+
+export function applyClaimAchievement(room, id, uid, now = Date.now()) {
+  const a = achievementStatus(room, now).find((x) => x.id === id);
+  if (!a) throw new Error("沒有這個成就");
+  if (a.claimed) throw new Error("這個成就已經領過了");
+  if (!a.done) throw new Error("還沒達成喔！");
+  return {
+    patch: { coins: (room.coins || 0) + a.coins, badges: { ...(room.badges || {}), [id]: { at: now, by: uid } } },
+    result: { coins: a.coins, name: a.name },
+  };
 }

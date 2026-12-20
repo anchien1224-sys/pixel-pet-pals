@@ -3,7 +3,7 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
@@ -114,6 +114,13 @@ export class LocalBackend {
   async checkin(roomId) {
     const room = this.data.rooms[roomId];
     const { patch, result } = applyCheckin(room, this.user.uid, this.now ? this.now() : Date.now());
+    Object.assign(room, patch);
+    this._save();
+    return result;
+  }
+  async claimAchievement(roomId, id) {
+    const room = this.data.rooms[roomId];
+    const { patch, result } = applyClaimAchievement(room, id, this.user.uid, this.now ? this.now() : Date.now());
     Object.assign(room, patch);
     this._save();
     return result;

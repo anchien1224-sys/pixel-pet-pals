@@ -16,7 +16,7 @@ import {
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
   applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward,
-  applySpend, applyPrize, applyCheckin,
+  applySpend, applyPrize, applyCheckin, applyClaimAchievement,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -249,6 +249,16 @@ export class FirebaseBackend {
     return runTransaction(this.db, async (tx) => {
       const snap = await tx.get(ref);
       const { patch, result } = applyCheckin(snap.data(), this.user.uid);
+      tx.update(ref, patch);
+      return result;
+    });
+  }
+
+  async claimAchievement(roomId, id) {
+    const ref = doc(this.db, "rooms", roomId);
+    return runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      const { patch, result } = applyClaimAchievement(snap.data(), id, this.user.uid);
       tx.update(ref, patch);
       return result;
     });

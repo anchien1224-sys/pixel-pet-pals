@@ -4,7 +4,7 @@
 import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
-  xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS,
+  xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
   furnitureOf, clampPos as clampPosLocal, ownsDecor, ownsWear,
   applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies,
 } from "./game.js";
@@ -119,6 +119,7 @@ function cleanup() {
   $("#furni-layer").innerHTML = "";
   furniEls.clear();
   petReset();
+  holidayShown = null;
   closeGame();
 }
 
@@ -577,6 +578,7 @@ async function doFeed() {
 function playEat(text, result) {
   if (pet.mode === "sleep") { pet.mode = "idle"; pet.until = 0; }
   const cv = $("#pet-canvas");
+  petAnimStop();
   cv.classList.remove("bob", "eat"); void cv.offsetWidth; cv.classList.add("eat");
   $("#pet-bubble").textContent = text;
   setTimeout(() => { cv.classList.remove("eat"); renderPet(); }, 1100);
@@ -837,6 +839,7 @@ function renderMissions() {
   });
   renderCheckin();
   if (state.room && !checkinStatus(state.room, state.user.uid).done) left++;
+  left += renderAchievements();
   const badge = $("#mission-badge");
   badge.textContent = left;
   badge.classList.toggle("hidden", left === 0);
@@ -848,6 +851,56 @@ function renderMissions() {
   state.missionDay = todayKey();
 }
 
+// ---------------- 成就徽章 ----------------
+// 回傳「達成了還沒領」的數量（算進任務頁的紅點）
+function renderAchievements() {
+  if (!state.room) return 0;
+  const list = achievementStatus(state.room);
+  const box = $("#ach-list");
+  box.innerHTML = "";
+  let ready = 0;
+  for (const a of list) {
+    const can = a.done && !a.claimed;
+    if (can) ready++;
+    const el = document.createElement("div");
+    el.className = "ach" + (a.claimed ? " claimed" : can ? " ready" : " locked");
+    el.innerHTML = `<div class="ach-medal">${ic(a.icon)}</div><b></b><small></small>`;
+    el.querySelector("b").textContent = a.name;
+    el.querySelector("small").textContent = a.desc;
+    if (a.claimed) {
+      const c = document.createElement("span"); c.className = "ach-done"; c.innerHTML = `${ic("check")} 已領取`; el.append(c);
+    } else if (can) {
+      const b = document.createElement("button"); b.className = "btn primary"; b.innerHTML = `領取 +${a.coins} ${COIN}`;
+      b.onclick = () => claimAchievement(a, b);
+      el.append(b);
+    } else {
+      const bar = document.createElement("div"); bar.className = "ach-bar";
+      bar.innerHTML = `<i style="width:${(a.cur / a.goal) * 100}%"></i><span>${a.cur} / ${a.goal}</span>`;
+      el.append(bar);
+    }
+    box.append(el);
+  }
+  $("#ach-count").textContent = `${list.filter((a) => a.done).length} / ${list.length}`;
+  // 新達成的成就：打個招呼（每支手機每個成就只提醒一次）
+  const k = "pp_ach_" + state.roomId;
+  const seen = new Set((store(k) || "").split(",").filter(Boolean));
+  const fresh = list.filter((a) => a.done && !a.claimed && !seen.has(a.id));
+  if (fresh.length) {
+    list.filter((a) => a.done).forEach((a) => seen.add(a.id));
+    store(k, [...seen].join(","));
+    setTimeout(() => { toast(fresh.length === 1 ? `達成成就「${fresh[0].name}」！到任務頁領獎勵` : `達成 ${fresh.length} 個成就！到任務頁領獎勵`); sfx("levelup"); }, 3800);
+  }
+  return ready;
+}
+
+async function claimAchievement(a, btn) {
+  btn.disabled = true;
+  try {
+    const res = await state.backend.claimAchievement(state.roomId, a.id);
+    sfx("prize");
+    toast(`成就「${res.name}」+${res.coins} 金幣`);
+  } catch (e) { toastErr(e); btn.disabled = false; }
+}
 
 // ---------------- 房間家具 ----------------
 const furniEls = new Map();
@@ -1320,7 +1373,7 @@ const pet = { ...HOME, mode: "idle", seatId: null, until: 0, timer: null, zzz: n
 
 function petReset() {
   clearTimeout(pet.timer); clearInterval(pet.zzz); clearTimeout(pet.arrive);
-  clearTimeout(pet.animEnd);
+  clearTimeout(pet.animEnd); stopButterfly();
   Object.assign(pet, { ...HOME, mode: "idle", seatId: null, until: 0, talking: false, anim: null });
   petPlace(0);
   petSchedule();
@@ -1345,6 +1398,7 @@ function petPlace(ms, z) {
   wrap.classList.toggle("sleep", pet.mode === "sleep");
   const cv = $("#pet-canvas");
   if (ms > 0) {
+    petAnimStop();
     cv.classList.add("walk"); cv.classList.remove("bob");
     clearTimeout(pet.walkEnd);
     pet.walkEnd = setTimeout(() => { cv.classList.remove("walk"); if (state.room) renderPet(); }, ms);
@@ -1378,6 +1432,7 @@ function petUse(f, duration, byTap = false) {
   if (!petCanAct()) { if (byTap) petSay(healthOf(state.room).id === "dead" ? "……" : "沒力氣動…"); return; }
   const def = FURNI_BY_ID[f.type];
   petStandUp(false);
+  stopButterfly(false);
   pet.seatId = f.id;
   pet.mode = "walking";
   const pos = seatPos(f);
@@ -1503,10 +1558,17 @@ function petLine() {
 }
 
 // ---------------- 寵物小動作 ----------------
+const QUIRKS = ["q-hop", "q-stretch", "q-yawn", "q-sneeze", "q-look", "q-spin"];
+// 停掉小動作（被點、吃東西、走路的時候，讓那些動畫優先）
+function petAnimStop() {
+  clearTimeout(pet.animEnd);
+  pet.anim = null;
+  $("#pet-canvas").classList.remove(...QUIRKS);
+}
 function petAnim(cls, ms) {
   const cv = $("#pet-canvas");
   pet.anim = cls;
-  cv.classList.remove("bob", "q-hop", "q-stretch", "q-yawn", "q-sneeze", "q-look", "q-spin");
+  cv.classList.remove("bob", ...QUIRKS);
   void cv.offsetWidth;
   cv.classList.add(cls);
   clearTimeout(pet.animEnd);
@@ -1592,7 +1654,15 @@ function butterflyCanvas(colors = ["#ff8fb1", "#ffd84d"]) {
   return cv;
 }
 
+// 蝴蝶的計時器都記在 pet.bfT，換房間、去坐家具的時候一起取消
+function stopButterfly(removeEl = true) {
+  (pet.bfT || []).forEach(clearTimeout);
+  pet.bfT = [];
+  if (removeEl) document.querySelectorAll(".butterfly").forEach((b) => b.remove());
+}
+
 function chaseButterfly() {
+  stopButterfly();
   const fx = $("#fx-layer");
   const b = document.createElement("div");
   b.className = "butterfly";
@@ -1603,9 +1673,14 @@ function chaseButterfly() {
   const midX = 25 + Math.random() * 50;
   requestAnimationFrame(() => requestAnimationFrame(() => { b.style.left = midX + "%"; b.style.top = 45 + Math.random() * 15 + "%"; }));
   petSay("蝴蝶！", 1500);
-  setTimeout(() => petGoThen(midX, 88, () => { petAnim("q-hop", 1400); petSay(pick2(["抓不到～", "飛走了！", "等等我！"]), 2000); }), 700);
-  setTimeout(() => { b.style.left = (fromLeft ? 108 : -10) + "%"; b.style.top = "10%"; }, 4300);
-  setTimeout(() => b.remove(), 8500);
+  pet.bfT = [
+    setTimeout(() => {
+      if (!state.room || pet.mode !== "idle") return;
+      petGoThen(midX, 88, () => { petAnim("q-hop", 1400); petSay(pick2(["抓不到～", "飛走了！", "等等我！"]), 2000); });
+    }, 700),
+    setTimeout(() => { b.style.left = (fromLeft ? 108 : -10) + "%"; b.style.top = "10%"; }, 4300),
+    setTimeout(() => b.remove(), 8500),
+  ];
 }
 const pick2 = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -1613,7 +1688,7 @@ const pick2 = (a) => a[Math.floor(Math.random() * a.length)];
 let holidayShown = null;
 function renderHoliday(hol) {
   const deco = $("#holiday-deco");
-  const key = hol ? hol.id + (hol.age || "") : "";
+  const key = hol ? `${state.roomId}|${hol.id}|${hol.age || ""}|${state.room.petName}` : "";
   if (holidayShown === key) return;
   holidayShown = key;
   deco.classList.toggle("hidden", !hol);
@@ -1624,8 +1699,9 @@ function renderHoliday(hol) {
   $("#hd-banner").textContent = hol.id === "birthday" ? `${state.room.petName} ${hol.age} 歲生日快樂` : hol.banner;
   // 每天第一次看到打個招呼
   const k = "pp_hol_" + state.roomId;
-  if (store(k) !== todayKey() + key) {
-    store(k, todayKey() + key);
+  const dayKey = todayKey() + hol.id + (hol.age || "");
+  if (store(k) !== dayKey) {
+    store(k, dayKey);
     setTimeout(() => { toast(hol.id === "birthday" ? `今天是 ${state.room.petName} 的 ${hol.age} 歲生日！` : `今天是${hol.name}！${hol.banner}！`); sfx("prize"); }, 1200);
   }
 }
@@ -1669,6 +1745,7 @@ function onPetTap() {
   if (pet.mode === "sleep") { petStandUp(); petSay("（被吵醒了）嗯…？"); return; }
   const cv = $("#pet-canvas");
   sfx("pet");
+  petAnimStop();
   cv.classList.remove("eat"); void cv.offsetWidth; cv.classList.add("eat");
   setTimeout(() => cv.classList.remove("eat"), 600);
   const voice = speciesOf(state.room.species).voice;
