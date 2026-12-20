@@ -7,12 +7,12 @@
 //    資料只存在這台手機/電腦裡，不會跟好友同步。
 // ============================================================
 export const firebaseConfig = {
-  apiKey: "請貼上你的apiKey",
-  authDomain: "你的專案.firebaseapp.com",
-  projectId: "你的專案",
-  storageBucket: "你的專案.firebasestorage.app",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:0000000000000000",
+  apiKey: "AIzaSyBzebG4QLnjliZSo_PTrghxLlIwf6M2auo",
+  authDomain: "pixel-pet-pals.firebaseapp.com",
+  projectId: "pixel-pet-pals",
+  storageBucket: "pixel-pet-pals.firebasestorage.app",
+  messagingSenderId: "880962734191",
+  appId: "1:880962734191:web:27c5193e165761523e259a",
 };
 
 // 照片要存在哪裡？
