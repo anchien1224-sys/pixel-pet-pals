@@ -6,11 +6,12 @@ import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
   xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS,
   furnitureOf, clampPos as clampPosLocal, ownsDecor, ownsWear,
+  applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies,
 } from "./game.js";
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
 import { WALLS, FLOORS, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
 import { WEAR, WEAR_BY_ID, SLOTS } from "./wear.js";
-import { GAMES, GAME_DAILY_CAP, CLAW_PRIZES, GACHA_PRIZES, RARITY, prizeInfo } from "./game.js";
+import { GAMES, GAME_DAILY_CAP, CLAW_PRIZES, GACHA_PRIZES, RARITY, prizeInfo, applySpend } from "./game.js";
 import * as blocksGame from "./games/blocks.js";
 import * as hoopsGame from "./games/hoops.js";
 import * as guessGame from "./games/guess.js";
@@ -127,7 +128,7 @@ function enterRoom(roomId) {
       return show("screen-setup");
     }
     const prev = state.room;
-    state.room = room;
+    state.room = room; serverRoom = room;
     if (!$("#screen-main").classList.contains("active")) show("screen-main");
     renderRoom(prev);
   }, (e) => { onErr(e); show("screen-setup"); }));
@@ -139,6 +140,21 @@ function enterRoom(roomId) {
 async function loadMissionDone() {
   try { state.missionDone = await state.backend.getMissionDone(state.roomId); } catch { state.missionDone = []; }
   renderMissions();
+}
+
+// ---------------- 先在畫面上改好，再等伺服器 ----------------
+// 換裝、換壁紙這種小事不用等網路回來，按下去畫面就馬上變；
+// 萬一伺服器拒絕了，就換回伺服器上的樣子
+let serverRoom = null;
+async function optimistic(patch, send) {
+  const prev = state.room;
+  state.room = { ...prev, ...patch };
+  renderRoom(prev);
+  try { await send(); }
+  catch (e) {
+    if (serverRoom && state.room !== serverRoom) { const cur = state.room; state.room = serverRoom; renderRoom(cur); }
+    throw e;
+  }
 }
 
 function renderRoom(prev) {
@@ -154,7 +170,10 @@ function renderRoom(prev) {
   renderFurniture();
   renderShop();
   renderSpeciesPicker($("#set-species"), r.species || "mochi", (id) => {
-    if (id !== (state.room.species || "mochi")) state.backend.setSpecies(state.roomId, id).then(() => toast(`${state.room.petName} 變成${SPECIES[id].name}了！`)).catch(toastErr);
+    if (id !== (state.room.species || "mochi")) {
+      optimistic(applySetSpecies(state.room, id), () => state.backend.setSpecies(state.roomId, id)).catch(toastErr);
+      toast(`${state.room.petName} 變成${SPECIES[id].name}了！`);
+    }
   });
   if (document.activeElement !== $("#set-pet")) $("#set-pet").value = r.petName;
   $("#set-name").value = state.profile.name;
@@ -858,17 +877,19 @@ function renderWearShop() {
 async function buyWear(id, btn) {
   const w = WEAR_BY_ID[id], room = state.room;
   if ((room.wear || {})[w.slot] === id) {
-    return run(btn, async () => { await state.backend.setWear(state.roomId, w.slot, null); toast(`把「${w.name}」脫下來了`); });
+    toast(`把「${w.name}」脫下來了`);
+    return optimistic(applySetWear(room, w.slot, null), () => state.backend.setWear(state.roomId, w.slot, null)).catch(toastErr);
   }
   if (!ownsWear(room, id)) {
     if (room.coins < w.price) return toast(`金幣不夠，還差 ${w.price - room.coins} 金幣`);
     if (!(await ask(`要花 ${w.price} 金幣買「${w.name}」給 ${room.petName} 嗎？`, "買！"))) return;
   }
-  await run(btn, async () => {
-    if (ownsWear(state.room, id)) await state.backend.setWear(state.roomId, w.slot, id);
-    else await state.backend.buyWear(state.roomId, id);
+  try {
+    const have = ownsWear(state.room, id);
+    const patch = have ? applySetWear(state.room, w.slot, id) : applyBuyWear(state.room, id);
     toast(`${state.room.petName} 戴上「${w.name}」了！`);
-  });
+    await optimistic(patch, () => have ? state.backend.setWear(state.roomId, w.slot, id) : state.backend.buyWear(state.roomId, id));
+  } catch (e) { toastErr(e); }
 }
 
 function shopCard(name, price, drawThumb) {
@@ -902,10 +923,11 @@ async function buyDecor(id, btn) {
     if (state.room.coins < d.price) return toast(`金幣不夠，還差 ${d.price - state.room.coins} 金幣`);
     if (!(await ask(`要花 ${d.price} 金幣買「${d.name}」${d.kind === "wall" ? "壁紙" : "地板"}嗎？`, "買！"))) return;
   }
-  await run(btn, async () => {
-    await state.backend.buyDecor(state.roomId, id);
+  try {
+    const patch = applyBuyDecor(state.room, id);
     toast(`換上「${d.name}」了！`);
-  });
+    await optimistic(patch, () => state.backend.buyDecor(state.roomId, id));
+  } catch (e) { toastErr(e); }
 }
 
 function renderDecor() {
@@ -1256,15 +1278,24 @@ function renderMachineCoins() {
   $(".game-score").innerHTML = `${COIN} <b id="game-score">${state.room.coins}</b>`;
 }
 
+// 投幣不用等網路：先扣畫面上的金幣讓機台馬上動，真正扣款在背景跑，拿獎品前一定會等它完成
+let pendingPay = null;
 async function payMachine(info) {
   if (state.room.coins < info.cost) { toast(`金幣不夠，玩一次要 ${info.cost} 金幣（做任務、玩其他小遊戲可以賺）`); return false; }
-  try { await state.backend.spendCoins(state.roomId, info.cost); return true; }
-  catch (e) { toastErr(e); return false; }
+  try { applySpend(state.room, info.cost); } catch (e) { toastErr(e); return false; }
+  const p = optimistic({ coins: state.room.coins - info.cost }, () => state.backend.spendCoins(state.roomId, info.cost));
+  pendingPay = p;
+  p.catch(toastErr);
+  return true;
 }
 
 let prizeDone = null;
 async function grantPrize(prize) {
   let res;
+  if (pendingPay) {
+    const p = pendingPay; pendingPay = null;
+    try { await p; } catch { return; } // 投幣沒成功（已經跳出錯誤訊息）就不給獎品
+  }
   try { res = await state.backend.grantPrize(state.roomId, prize); }
   catch (e) { toastErr(e); return; }
   const p = prizeInfo(res);
@@ -1365,6 +1396,8 @@ async function run(btn, fn) {
 
 // ---------------- 按鈕綁定 ----------------
 function bind() {
+  // iPhone 的 Safari 要有 touchstart 監聽，按鈕按下去的效果（:active）才會馬上出現
+  document.addEventListener("touchstart", () => {}, { passive: true });
   $("#btn-google").onclick = (e) => run(e.target, () => state.backend.signInGoogle());
   $("#btn-guest").onclick = (e) => run(e.target, () => state.backend.signInGuest());
   $$("[data-action=logout]").forEach((b) => (b.onclick = () => run(b, () => state.backend.signOut())));

@@ -44,6 +44,9 @@ input { width: 100%; padding: 10px 12px; background: var(--bg); border: 0; outli
 input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 .code-input { text-transform: uppercase; letter-spacing: 6px; font-size: 20px; text-align: center; }
 
+/* 點了馬上反應：不等「點兩下放大」的判斷、不要灰色的點擊框 */
+button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt, .shop-item, .post { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
 .btn { display: inline-block; padding: 11px 14px; border: 0; cursor: pointer; background: #4a3f78; margin: 6px 0;
   box-shadow: 0 0 0 var(--px) var(--line), inset 0 calc(var(--px) * -1) 0 #00000055, inset 0 var(--px) 0 #ffffff22;
   transition: transform .05s; user-select: none; }

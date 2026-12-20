@@ -7,7 +7,7 @@ import {
   signInAnonymously, signOut,
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy,
   limit, onSnapshot, runTransaction, arrayUnion, arrayRemove, increment, writeBatch, deleteField,
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 import {
@@ -25,7 +25,8 @@ export class FirebaseBackend {
     this.photoMode = photoMode;
     this.app = initializeApp(config);
     this.auth = getAuth(this.app);
-    this.db = getFirestore(this.app);
+    // 資料先存在手機裡：重新打開網頁時馬上就看得到寵物，不用等網路
+    this.db = initializeFirestore(this.app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
     this.storage = photoMode === "storage" ? getStorage(this.app) : null;
     this.user = null;
     this.imgCache = new Map();
