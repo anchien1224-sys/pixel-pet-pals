@@ -258,7 +258,37 @@ function avatar(uid, name) {
 
 // ---------------- 餵食 ----------------
 // 像素復古相機：直接在畫面裡開相機拍照（不支援時改用相簿）
-const cam = { stream: null, facing: "environment", token: 0, open: false };
+const cam = { stream: null, facing: "environment", token: 0, open: false, zoom: 1 };
+const ZOOM_MAX = 4;
+
+// 放大：用裁切的方式放大（每支手機都能用），拍下來的照片和取景框看到的一樣
+function setZoom(z) {
+  cam.zoom = Math.round(Math.min(ZOOM_MAX, Math.max(1, z)) * 10) / 10;
+  const v = $("#cam-video");
+  v.style.transform = `${cam.facing === "user" ? "scaleX(-1) " : ""}scale(${cam.zoom})`;
+  $("#cam-zoom-text").textContent = cam.zoom.toFixed(1).replace(".0", "") + "x";
+  $$("#cam-zoom button").forEach((b) => b.classList.toggle("sel", Math.abs(+b.dataset.z - cam.zoom) < 0.05));
+}
+
+// 兩隻手指捏合放大縮小
+function bindPinch() {
+  const scr = $(".cam-screen"), pts = new Map();
+  let startDist = 0, startZoom = 1;
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  scr.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { startDist = dist(); startZoom = cam.zoom; }
+  });
+  scr.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && startDist > 0) setZoom(startZoom * dist() / startDist);
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) startDist = 0; };
+  scr.addEventListener("pointerup", up);
+  scr.addEventListener("pointercancel", up);
+}
 
 function openCamera(missionId = "") {
   if (!state.room) return;
@@ -270,6 +300,7 @@ function openCamera(missionId = "") {
   $("#cam-date").textContent = `'${String(d.getFullYear()).slice(2)} ${d.getMonth() + 1} ${d.getDate()}`;
   cam.open = true;
   $("#cam").classList.add("open");
+  setZoom(1);
   startCamStream();
 }
 
@@ -302,13 +333,13 @@ async function startCamStream() {
   if (!navigator.mediaDevices?.getUserMedia) return camFail("這個瀏覽器不能直接開相機，改用相簿選照片吧！");
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: cam.facing }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false,
+      video: { facingMode: { ideal: cam.facing }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false,
     });
     if (my !== cam.token || !cam.open) { stream.getTracks().forEach((t) => t.stop()); return; }
     cam.stream = stream;
     const v = $("#cam-video");
     v.srcObject = stream;
-    v.classList.toggle("mirror", cam.facing === "user");
+    setZoom(cam.zoom);
     await v.play().catch(() => {});
     const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
     $("#cam-flip").disabled = devices.filter((x) => x.kind === "videoinput").length < 2;
@@ -329,9 +360,9 @@ function closeCamera() {
 function snapPhoto() {
   const v = $("#cam-video");
   if (!cam.stream || !v.videoWidth) return pickFromGallery();
-  // 取正中間的正方形（跟取景框看到的一樣）
-  const side = Math.min(v.videoWidth, v.videoHeight);
-  const out = Math.min(side, 1080);
+  // 取正中間的正方形（跟取景框看到的一樣；有放大就裁得更小）
+  const side = Math.min(v.videoWidth, v.videoHeight) / cam.zoom;
+  const out = Math.round(Math.min(1080, Math.max(side, 720)));
   const c = document.createElement("canvas");
   c.width = c.height = out;
   const ctx = c.getContext("2d");
@@ -950,8 +981,7 @@ function renderSpeciesPicker(box, selected, onPick) {
     cv.width = cv.height = 64;
     drawSprite(cv, "adult", { species: id });
     const name = document.createElement("b"); name.textContent = sp.name;
-    const desc = document.createElement("small"); desc.textContent = sp.desc;
-    b.append(cv, name, desc);
+    b.append(cv, name);
     b.onclick = () => {
       box.querySelectorAll(".species-opt").forEach((x) => x.classList.toggle("sel", x === b));
       box.dataset.sel = id;
@@ -1430,7 +1460,9 @@ function bind() {
   $("#cam-shutter").onclick = snapPhoto;
   $("#cam-gallery").onclick = pickFromGallery;
   $("#cam-msg-gallery").onclick = pickFromGallery;
-  $("#cam-flip").onclick = () => { cam.facing = cam.facing === "user" ? "environment" : "user"; startCamStream(); };
+  $("#cam-flip").onclick = () => { cam.facing = cam.facing === "user" ? "environment" : "user"; setZoom(1); startCamStream(); };
+  $$("#cam-zoom button").forEach((b) => (b.onclick = () => setZoom(+b.dataset.z)));
+  bindPinch();
   // 切到別的 App 時先關掉相機，回來再打開
   document.addEventListener("visibilitychange", () => {
     if (!cam.open) return;
