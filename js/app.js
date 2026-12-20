@@ -663,7 +663,9 @@ function buildPost(p) {
   el.querySelector(".like").onclick = (e) => {
     const cur = state.posts.find((x) => x.id === p.id);
     state.backend.toggleLike(state.roomId, cur).catch(toastErr);
-    e.currentTarget.classList.remove("heart-pop"); void e.currentTarget.offsetWidth; e.currentTarget.classList.add("heart-pop");
+    const btn = e.currentTarget;
+    btn.classList.remove("heart-pop"); void btn.offsetWidth; btn.classList.add("heart-pop");
+    btn.addEventListener("animationend", () => btn.classList.remove("heart-pop"), { once: true });
   };
   el.querySelector(".post-img").ondblclick = () => {
     const cur = state.posts.find((x) => x.id === p.id);

@@ -144,8 +144,8 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .act { background: none; border: 0; padding: 6px 8px; cursor: pointer; color: var(--muted); }
 .act.liked { color: var(--red); }
 .act.del { margin-left: auto; }
-.heart-pop { animation: pop .3s steps(3); }
-@keyframes pop { 50% { transform: scale(1.5); } }
+/* 愛心只有按下去的那一下會跳（切換分頁回來不會再跳） */
+.heart-pop .ic { animation: pop .3s steps(3); }
 .comments { background: #231d40; padding: 8px 12px 12px; }
 .comment { font-size: 13px; padding: 4px 0; line-height: 1.5; word-break: break-word; }
 .comment b { color: var(--pink); margin-right: 6px; }
@@ -336,7 +336,6 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
 .big-btn .ic { width: 24px; height: 24px; vertical-align: -6px; margin-right: 2px; }
 .act .ic { width: 16px; height: 16px; vertical-align: -3px; }
-.act.liked .ic, .act:active .ic { animation: pop .3s steps(3); }
 @keyframes pop { 50% { transform: scale(1.4); } }
 .gicon .ic { width: 40px; height: 40px; }
 
