@@ -37,7 +37,7 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
     $(".gs-lo").textContent = lo;
     $(".gs-hi").textContent = hi;
     $(".gs-input").textContent = input || "_";
-    $(".gs-tries").textContent = `還剩 ${MAX_TRIES - tries} 次　猜中可得 ${coinsFor(tries + 1)} 🪙`;
+    $(".gs-tries").textContent = `還剩 ${MAX_TRIES - tries} 次　猜中可得 ${coinsFor(tries + 1)} 金幣`;
   }
 
   function guess() {

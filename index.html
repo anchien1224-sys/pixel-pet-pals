@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#16122a" />
   <title>像素寵物屋</title>
-  <meta name="claude:search" content="A cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob, a black Shiba Inu, a white fancy rat or a green slime) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, a pet that walks, sits and sleeps on furniture, mini games (falling blocks, a basketball arcade and a number-guessing game) that earn coins, and a photo feed with likes and comments, in a dark retro style." />
+  <meta name="claude:search" content="A cute pixel-art virtual pet game for phones where a small group of friends raise one shared pet (a pink blob, a black Shiba Inu, a white fancy rat or a green slime) by posting photos. Feeding photos levels the pet up from egg to baby to adult; neglect makes it weak and then a tombstone. Includes daily photo missions, coins, a furniture shop with seasonal items, wallpapers and floors, a pet that walks, sits and sleeps on furniture, mini games (falling blocks, a basketball arcade and a number-guessing game) that earn coins, and a photo feed with likes and comments, in a dark retro style, with custom pixel-art icons and an in-app retro pixel camera for taking feeding photos." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
@@ -46,7 +46,7 @@
         <input id="setup-name" maxlength="12" placeholder="例如：小明" />
       </div>
       <div class="panel">
-        <h3>🥚 領養一顆新蛋</h3>
+        <h3><i class="ic ic-egg"></i> 領養一顆新蛋</h3>
         <label class="label">想養哪一種？</label>
         <div class="species-pick" id="setup-species"></div>
         <label class="label">寵物名字</label>
@@ -54,7 +54,7 @@
         <button class="btn primary wide" id="btn-create">建立房間</button>
       </div>
       <div class="panel">
-        <h3>🚪 加入好友的房間</h3>
+        <h3><i class="ic ic-friends"></i> 加入好友的房間</h3>
         <label class="label">房間代碼（6 碼）</label>
         <input id="setup-code" maxlength="6" placeholder="ABC123" class="code-input" autocapitalize="characters" />
         <button class="btn wide" id="btn-join">加入</button>
@@ -67,7 +67,7 @@
   <section id="screen-main" class="screen">
     <header class="topbar">
       <div class="pet-title"><span id="top-name">—</span> <span class="lv" id="top-lv">Lv.1</span></div>
-      <div class="coins">🪙 <span id="top-coins">0</span></div>
+      <div class="coins"><i class="ic ic-coin coin"></i> <span id="top-coins">0</span></div>
     </header>
 
     <main class="views">
@@ -85,12 +85,12 @@
               <canvas class="pet-canvas" id="pet-canvas" width="192" height="192"></canvas>
             </div>
             <div class="fx-layer" id="fx-layer"></div>
-            <button class="scene-btn" id="btn-edit">🛠 擺放</button>
+            <button class="scene-btn" id="btn-edit"><i class="ic ic-sofa"></i> 擺放</button>
           </div>
           <div class="edit-bar hidden" id="edit-bar">
             <span class="edit-hint" id="edit-hint">拖曳家具來移動位置</span>
-            <button class="btn" id="btn-flip" disabled>↔ 翻轉</button>
-            <button class="btn" id="btn-store" disabled>📦 收起來</button>
+            <button class="btn" id="btn-flip" disabled><i class="ic ic-flip"></i> 翻轉</button>
+            <button class="btn" id="btn-store" disabled><i class="ic ic-box"></i> 收起來</button>
             <button class="btn primary" id="btn-edit-done">完成</button>
           </div>
           <div class="pad">
@@ -101,7 +101,7 @@
               <div class="row"><span>狀態</span><b id="st-health">吃飽飽！</b></div>
               <div class="row"><span>上次餵食</span><b id="st-last">—</b></div>
             </div>
-            <button class="btn primary wide big-btn" id="btn-feed">📷 拍照餵食</button>
+            <button class="btn primary wide big-btn" id="btn-feed"><i class="ic ic-camera"></i> 拍照餵食</button>
             <button class="btn danger wide big-btn hidden" id="btn-revive">✨ 花 50 金幣復活</button>
             <p class="tiny center" id="feed-hint">每張照片 +10 經驗值，完成每日任務再 +5 經驗值、+10 金幣</p>
           </div>
@@ -119,11 +119,11 @@
       <!-- 任務 -->
       <div class="view" id="view-missions">
         <div class="scroll pad">
-          <h2 class="title">📋 今日任務</h2>
+          <h2 class="title"><i class="ic ic-scroll"></i> 今日任務</h2>
           <p class="tiny" id="mission-reset">—</p>
           <div id="mission-list"></div>
           <div class="panel rules">
-            <h3>📖 遊戲規則</h3>
+            <h3><i class="ic ic-star"></i> 遊戲規則</h3>
             <ul>
               <li>上傳照片就能餵食寵物，每張 +10 經驗值</li>
               <li>經驗值滿了會升級：Lv.1 蛋 → Lv.3 幼年 → Lv.6 成年</li>
@@ -140,7 +140,7 @@
       <!-- 小遊戲 -->
       <div class="view" id="view-games">
         <div class="scroll pad">
-          <h2 class="title">🎮 小遊戲</h2>
+          <h2 class="title"><i class="ic ic-gamepad"></i> 小遊戲</h2>
           <p class="tiny">玩遊戲賺的金幣會存進房間。每人每天最多從小遊戲賺 <b id="game-cap">50</b> 金幣。</p>
           <div class="game-today"><span>今天已賺</span><div class="xpbar"><div class="xpfill" id="game-today-fill"></div><span id="game-today-text">0 / 50</span></div></div>
           <div id="game-list"></div>
@@ -151,14 +151,14 @@
       <div class="view" id="view-shop">
         <div class="scroll pad">
           <div class="shop-head">
-            <h2 class="title">🛒 家具商店</h2>
-            <div class="coins">🪙 <span id="shop-coins">0</span></div>
+            <h2 class="title"><i class="ic ic-bag"></i> 家具商店</h2>
+            <div class="coins"><i class="ic ic-coin coin"></i> <span id="shop-coins">0</span></div>
           </div>
           <p class="tiny">金幣是全房間共用的，買下來的東西大家都看得到。完成每日任務可以賺金幣！</p>
           <div class="shop-tabs" id="shop-tabs">
-            <button class="chip sel" data-sec="furni">🪑 家具</button>
-            <button class="chip" data-sec="season">🎄 季節限定</button>
-            <button class="chip" data-sec="decor">🧱 壁紙地板</button>
+            <button class="chip sel" data-sec="furni"><i class="ic ic-sofa"></i> 家具</button>
+            <button class="chip" data-sec="season"><i class="ic ic-tree"></i> <span>季節限定</span></button>
+            <button class="chip" data-sec="decor"><i class="ic ic-brick"></i> 壁紙地板</button>
           </div>
           <div class="shop-sec" id="sec-furni"><div class="shop-grid" id="shop-grid"></div></div>
           <div class="shop-sec hidden" id="sec-season">
@@ -172,7 +172,7 @@
             <div class="shop-grid" id="floor-grid"></div>
           </div>
           <div class="panel">
-            <h3>📦 倉庫</h3>
+            <h3><i class="ic ic-box"></i> 倉庫</h3>
             <div id="storage-list"></div>
           </div>
         </div>
@@ -190,11 +190,11 @@
             </div>
           </div>
           <div class="panel">
-            <h3>👥 成員 <span id="member-count"></span></h3>
+            <h3><i class="ic ic-friends"></i> 成員 <span id="member-count"></span></h3>
             <ul class="members" id="member-list"></ul>
           </div>
           <div class="panel">
-            <h3>⚙️ 設定</h3>
+            <h3><i class="ic ic-gear"></i> 設定</h3>
             <label class="label">寵物名字</label>
             <div class="inline"><input id="set-pet" maxlength="10" /><button class="btn" id="btn-set-pet">改名</button></div>
             <label class="label">寵物種類（隨時可以免費換）</label>
@@ -215,12 +215,12 @@
     </main>
 
     <nav class="tabbar">
-      <button class="tab active" data-view="view-pet"><span>🐾</span>寵物</button>
-      <button class="tab" data-view="view-feed"><span>📷</span>動態<i class="dot hidden" id="feed-dot"></i></button>
-      <button class="tab" data-view="view-missions"><span>📋</span>任務<i class="badge hidden" id="mission-badge"></i></button>
-      <button class="tab" data-view="view-games"><span>🎮</span>遊戲</button>
-      <button class="tab" data-view="view-shop"><span>🛒</span>商店</button>
-      <button class="tab" data-view="view-friends"><span>👥</span>好友</button>
+      <button class="tab active" data-view="view-pet"><i class="ic ic-paw"></i>寵物</button>
+      <button class="tab" data-view="view-feed"><i class="ic ic-photo"></i>動態<i class="dot hidden" id="feed-dot"></i></button>
+      <button class="tab" data-view="view-missions"><i class="ic ic-scroll"></i>任務<i class="badge hidden" id="mission-badge"></i></button>
+      <button class="tab" data-view="view-games"><i class="ic ic-gamepad"></i>遊戲</button>
+      <button class="tab" data-view="view-shop"><i class="ic ic-bag"></i>商店</button>
+      <button class="tab" data-view="view-friends"><i class="ic ic-friends"></i>好友</button>
     </nav>
   </section>
 
@@ -285,6 +285,38 @@
   </div>
 
   <div class="toast" id="toast"></div>
+  <!-- 像素復古相機 -->
+  <div class="cam-overlay" id="cam">
+    <div class="cam-body">
+      <div class="cam-top">
+        <span class="cam-flash-box"><i></i><i></i><i></i></span>
+        <span class="cam-brand">PIXEL・CAM</span>
+        <span class="cam-led" id="cam-led"></span>
+      </div>
+      <div class="cam-stripes"><i></i><i></i><i></i><i></i></div>
+      <div class="cam-screen">
+        <video id="cam-video" playsinline muted autoplay></video>
+        <div class="cam-scan"></div>
+        <i class="cam-corner tl"></i><i class="cam-corner tr"></i><i class="cam-corner bl"></i><i class="cam-corner br"></i>
+        <div class="cam-rec"><b></b>REC</div>
+        <div class="cam-mission" id="cam-mission"></div>
+        <div class="cam-date" id="cam-date"></div>
+        <div class="cam-msg hidden" id="cam-msg">
+          <canvas class="cam-msg-pet" id="cam-pet" width="96" height="96"></canvas>
+          <p id="cam-msg-text">開不了相機…</p>
+          <button class="btn primary" id="cam-msg-gallery">從相簿選照片</button>
+        </div>
+        <div class="cam-flash" id="cam-flash"></div>
+      </div>
+      <div class="cam-controls">
+        <button class="cam-side" id="cam-gallery"><i class="ic ic-photo"></i><small>相簿</small></button>
+        <button class="cam-shutter" id="cam-shutter" aria-label="拍照"><i></i></button>
+        <button class="cam-side" id="cam-flip"><i class="ic ic-flip"></i><small>翻轉</small></button>
+      </div>
+    </div>
+    <button class="cam-close" id="cam-close" aria-label="關閉">✕</button>
+  </div>
+
   <input type="file" id="photo-input" accept="image/*" hidden />
 </div>
 

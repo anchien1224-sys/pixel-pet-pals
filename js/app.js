@@ -13,6 +13,9 @@ import { GAMES, GAME_DAILY_CAP } from "./game.js";
 import * as blocksGame from "./games/blocks.js";
 import * as hoopsGame from "./games/hoops.js";
 import * as guessGame from "./games/guess.js";
+import { installIcons, ic, COIN } from "./icons.js";
+
+installIcons();
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -84,6 +87,7 @@ async function onAuthChanged(user) {
 }
 
 function cleanup() {
+  closeCamera();
   state.unsub.forEach((f) => f && f());
   state.unsub = [];
   state.commentUnsub.forEach((f) => f());
@@ -226,12 +230,105 @@ function avatar(uid, name) {
 }
 
 // ---------------- 餵食 ----------------
+// 像素復古相機：直接在畫面裡開相機拍照（不支援時改用相簿）
+const cam = { stream: null, facing: "environment", token: 0, open: false };
+
 function openCamera(missionId = "") {
   if (!state.room) return;
   if (healthOf(state.room).id === "dead") return toast("寵物變成墓碑了，要先復活");
   state.pendingMission = missionId;
+  const m = missionId && missionsFor(state.roomId, todayKey()).find((x) => x.id === missionId);
+  $("#cam-mission").textContent = m ? `任務：${m.icon} ${m.text}` : "一般餵食";
+  const d = new Date();
+  $("#cam-date").textContent = `'${String(d.getFullYear()).slice(2)} ${d.getMonth() + 1} ${d.getDate()}`;
+  cam.open = true;
+  $("#cam").classList.add("open");
+  startCamStream();
+}
+
+function pickFromGallery() {
+  closeCamera();
   $("#photo-input").value = "";
   $("#photo-input").click();
+}
+
+function stopCamStream() {
+  cam.token++;
+  cam.stream?.getTracks().forEach((t) => t.stop());
+  cam.stream = null;
+  $("#cam-video").srcObject = null;
+}
+
+function camFail(text) {
+  $("#cam-msg-text").textContent = text;
+  $("#cam-msg").classList.remove("hidden");
+  $("#cam-led").classList.add("off");
+  $("#cam-flip").disabled = true;
+  if (state.room) drawSprite($("#cam-pet"), stageOf(state.room.level).id, { species: state.room.species, closed: true });
+}
+
+async function startCamStream() {
+  stopCamStream();
+  const my = cam.token;
+  $("#cam-msg").classList.add("hidden");
+  $("#cam-led").classList.remove("off");
+  if (!navigator.mediaDevices?.getUserMedia) return camFail("這個瀏覽器不能直接開相機，改用相簿選照片吧！");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: cam.facing }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false,
+    });
+    if (my !== cam.token || !cam.open) { stream.getTracks().forEach((t) => t.stop()); return; }
+    cam.stream = stream;
+    const v = $("#cam-video");
+    v.srcObject = stream;
+    v.classList.toggle("mirror", cam.facing === "user");
+    await v.play().catch(() => {});
+    const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    $("#cam-flip").disabled = devices.filter((x) => x.kind === "videoinput").length < 2;
+  } catch (e) {
+    if (my !== cam.token) return;
+    camFail(e.name === "NotAllowedError" || e.name === "SecurityError"
+      ? "相機權限被拒絕了…可以到瀏覽器設定打開，或先從相簿選照片。"
+      : "找不到可以用的相機，改用相簿選照片吧！");
+  }
+}
+
+function closeCamera() {
+  cam.open = false;
+  stopCamStream();
+  $("#cam").classList.remove("open");
+}
+
+function snapPhoto() {
+  const v = $("#cam-video");
+  if (!cam.stream || !v.videoWidth) return pickFromGallery();
+  // 取正中間的正方形（跟取景框看到的一樣）
+  const side = Math.min(v.videoWidth, v.videoHeight);
+  const out = Math.min(side, 1080);
+  const c = document.createElement("canvas");
+  c.width = c.height = out;
+  const ctx = c.getContext("2d");
+  if (cam.facing === "user") { ctx.translate(out, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, out, out);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // 復古相機的橘色日期
+  const fs = Math.round(out / 22);
+  ctx.font = `${fs}px DotGothic16, monospace`;
+  ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+  ctx.shadowColor = "#ff6a00"; ctx.shadowBlur = fs / 3;
+  ctx.fillStyle = "#ff9a3c";
+  ctx.fillText($("#cam-date").textContent, out - fs, out - fs * 0.8);
+  const fl = $("#cam-flash"), sh = $("#cam-shutter");
+  fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+  sh.classList.add("snap");
+  navigator.vibrate?.(30);
+  c.toBlob((blob) => {
+    setTimeout(() => {
+      sh.classList.remove("snap");
+      closeCamera();
+      if (blob) onPhotoChosen(blob); else toast("拍照失敗，再試一次");
+    }, 350);
+  }, "image/jpeg", 0.92);
 }
 
 async function onPhotoChosen(file) {
@@ -286,11 +383,12 @@ function playEat(text, result) {
   $("#pet-bubble").textContent = text;
   setTimeout(() => { cv.classList.remove("eat"); renderPet(); }, 1100);
   const fx = $("#fx-layer");
-  const items = result ? [`+${result.gained} XP`, ...(result.coins ? [`+${result.coins} 🪙`] : []), "♥"] : ["♥", "♥"];
+  const heart = ic("heart");
+  const items = result ? [`+${result.gained} XP`, ...(result.coins ? [`+${result.coins} ${COIN}`] : []), heart] : [heart, heart];
   items.forEach((t, i) => {
     const s = document.createElement("div");
     s.className = "float";
-    s.textContent = t;
+    s.innerHTML = t;
     s.style.left = 40 + (i % 2 ? 18 : -12) + Math.random() * 10 + "%";
     s.style.top = 140 + i * 22 + "px";
     s.style.animationDelay = i * 0.15 + "s";
@@ -366,9 +464,9 @@ function buildPost(p) {
     <img class="post-img" alt="照片" loading="lazy" />
     <div class="post-cap"></div>
     <div class="post-actions">
-      <button class="act like">♡ <span>0</span></button>
-      <button class="act cmt">💬 <span>0</span></button>
-      ${p.uid === state.user.uid ? '<button class="act del">🗑</button>' : ""}
+      <button class="act like">${ic("heart-off")} <span>0</span></button>
+      <button class="act cmt">${ic("comment")} <span>0</span></button>
+      ${p.uid === state.user.uid ? `<button class="act del">${ic("trash")}</button>` : ""}
     </div>
     <div class="comments hidden">
       <div class="comment-list"></div>
@@ -415,7 +513,7 @@ function updatePost(el, p) {
   const liked = (p.likes || []).includes(state.user.uid);
   const like = el.querySelector(".like");
   like.classList.toggle("liked", liked);
-  like.firstChild.textContent = liked ? "♥ " : "♡ ";
+  like.querySelector(".ic").className = `ic ic-${liked ? "heart" : "heart-off"}`;
   like.querySelector("span").textContent = (p.likes || []).length;
   el.querySelector(".cmt span").textContent = p.commentCount || 0;
 }
@@ -457,7 +555,7 @@ function renderMissions() {
     const el = document.createElement("div");
     el.className = "panel mission" + (done ? " done" : "");
     el.innerHTML = `<div class="icon">${m.icon}</div>
-      <div class="info"><b></b><br><small>+${MISSION_COINS} 🪙　+5 XP</small></div>`;
+      <div class="info"><b></b><br><small>+${MISSION_COINS} ${COIN}　+5 XP</small></div>`;
     el.querySelector("b").textContent = m.text;
     if (done) {
       const c = document.createElement("span"); c.className = "check"; c.textContent = "✔ 完成"; el.append(c);
@@ -642,7 +740,7 @@ function renderShop() {
   if (sg.dataset.order !== order) { sg.innerHTML = ""; sg.dataset.order = order; }
   fillFurni(sg, seasonal);
   const onSale = seasonal.filter((f) => inSeason(f.season)).length;
-  $('#shop-tabs [data-sec="season"]').textContent = `🎄 季節限定${onSale ? `（${onSale}）` : ""}`;
+  $('#shop-tabs [data-sec="season"] span').textContent = `季節限定${onSale ? `（${onSale}）` : ""}`;
 
   // 壁紙 / 地板
   [[$("#wall-grid"), WALLS, room.wall || DEFAULT_WALL], [$("#floor-grid"), FLOORS, room.floor || DEFAULT_FLOOR]].forEach(([grid, list, current]) => {
@@ -660,7 +758,7 @@ function renderShop() {
       const d = DECOR_BY_ID[card.dataset.id];
       const have = ownsDecor(room, d.id), available = inSeason(d.season);
       setSeasonTag(card, d.season);
-      card.querySelector(".price").textContent = d.price ? `🪙 ${d.price}` : "免費";
+      card.querySelector(".price").innerHTML = d.price ? `${COIN} ${d.price}` : "免費";
       card.querySelector(".owned").textContent = have && d.price ? "已擁有" : "";
       card.classList.toggle("current", d.id === current);
       card.classList.toggle("locked", !have && !available);
@@ -697,7 +795,7 @@ function renderShop() {
 function shopCard(name, price, drawThumb) {
   const card = document.createElement("div");
   card.className = "shop-item";
-  card.innerHTML = `<div class="shop-thumb"></div><div class="season"></div><b></b><div class="price">🪙 ${price}</div><div class="owned"></div><button class="btn primary">購買</button>`;
+  card.innerHTML = `<div class="shop-thumb"></div><div class="season"></div><b></b><div class="price">${COIN} ${price}</div><div class="owned"></div><button class="btn primary">購買</button>`;
   card.querySelector("b").textContent = name;
   drawThumb(card.querySelector(".shop-thumb"));
   return card;
@@ -954,7 +1052,7 @@ function onPetTap() {
 
 // ---------------- 小遊戲 ----------------
 const GAME_MODULES = { blocks: blocksGame, hoops: hoopsGame, guess: guessGame };
-const GAME_ICONS = { blocks: "🧱", hoops: "🏀", guess: "🔢" };
+const GAME_ICONS = { blocks: ic("blocks"), hoops: ic("ball"), guess: ic("question") };
 let gameRun = null, gameId = null, gameCoinsToday = 0;
 
 async function loadGameCoins() {
@@ -971,7 +1069,7 @@ function renderGames() {
   if (!state.room) return;
   $("#game-cap").textContent = GAME_DAILY_CAP;
   $("#game-today-fill").style.width = Math.min(100, (gameCoinsToday / GAME_DAILY_CAP) * 100) + "%";
-  $("#game-today-text").textContent = `${gameCoinsToday} / ${GAME_DAILY_CAP} 🪙`;
+  $("#game-today-text").innerHTML = `${gameCoinsToday} / ${GAME_DAILY_CAP} ${COIN}`;
   const list = $("#game-list");
   if (!list.children.length) {
     Object.values(GAME_MODULES).forEach(({ info }) => {
@@ -979,7 +1077,7 @@ function renderGames() {
       card.className = "panel game-card";
       card.dataset.id = info.id;
       card.innerHTML = `<div class="gicon">${GAME_ICONS[info.id]}</div>
-        <div class="ginfo"><b></b><p></p><div class="grec"></div><div class="tiny gmine"></div></div>
+        <div class="ginfo"><b></b><p></p><div class="grec">${ic("trophy")} <span></span></div><div class="tiny gmine"></div></div>
         <button class="btn primary">開始</button>`;
       card.querySelector("b").textContent = info.name;
       card.querySelector("p").textContent = info.desc;
@@ -990,7 +1088,7 @@ function renderGames() {
   list.querySelectorAll(".game-card").forEach((card) => {
     const id = card.dataset.id;
     const rec = state.room.games?.[id];
-    card.querySelector(".grec").textContent = `🏆 房間紀錄：${rec ? `${rec.name}・${bestText(id, rec)}` : "還沒有人玩過"}`;
+    card.querySelector(".grec span").textContent = `房間紀錄：${rec ? `${rec.name}・${bestText(id, rec)}` : "還沒有人玩過"}`;
     const mine = store("pp_best_" + id);
     card.querySelector(".gmine").textContent = mine ? `我的最佳：${bestText(id, { score: Number(mine) })}` : "";
   });
@@ -1042,9 +1140,9 @@ async function endGame({ score, coins, text }) {
   pet.classList.add(good ? "bob" : "x");
   const voice = speciesOf(state.room.species).voice;
   $("#gr-bubble").textContent = good ? `好厲害！${voice[0]}` : coins > 1 ? "不錯喔～再一次！" : "下次加油～";
-  $("#gr-title").textContent = res.record ? "🏆 新紀錄！" : "遊戲結束";
+  $("#gr-title").innerHTML = res.record ? `${ic("trophy")} 新紀錄！ ${ic("trophy")}` : "遊戲結束";
   $("#gr-text").textContent = text;
-  $("#gr-coins").textContent = res.coins ? `+${res.coins} 🪙（存進房間）` : "沒有賺到金幣";
+  $("#gr-coins").innerHTML = res.coins ? `+${res.coins} ${COIN}（存進房間）` : "沒有賺到金幣";
   $("#gr-record").textContent = [
     res.record ? `刷新了房間的「${meta.name}」紀錄！` : "",
     res.capped ? `今天的小遊戲金幣已經到上限（${GAME_DAILY_CAP}）了，明天再來賺吧！` : `今天已賺 ${res.earnedToday} / ${GAME_DAILY_CAP}`,
@@ -1130,6 +1228,16 @@ function bind() {
   $("#btn-feed").onclick = () => openCamera("");
   $("#photo-input").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; onPhotoChosen(f); };
   $("#btn-feed-cancel").onclick = () => $("#modal-feed").classList.remove("open");
+  $("#cam-close").onclick = closeCamera;
+  $("#cam-shutter").onclick = snapPhoto;
+  $("#cam-gallery").onclick = pickFromGallery;
+  $("#cam-msg-gallery").onclick = pickFromGallery;
+  $("#cam-flip").onclick = () => { cam.facing = cam.facing === "user" ? "environment" : "user"; startCamStream(); };
+  // 切到別的 App 時先關掉相機，回來再打開
+  document.addEventListener("visibilitychange", () => {
+    if (!cam.open) return;
+    if (document.hidden) stopCamStream(); else startCamStream();
+  });
   $("#btn-feed-go").onclick = doFeed;
   $("#btn-lv-ok").onclick = () => $("#modal-level").classList.remove("open");
   $("#btn-revive").onclick = (e) => run(e.target, async () => {
