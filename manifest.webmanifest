@@ -1,0 +1,12 @@
+{
+  "name": "50元寵物機",
+  "short_name": "50元寵物機",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1b1633",
+  "theme_color": "#16122a",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
