@@ -770,6 +770,7 @@ function renderFurniture() {
     placeFurni(el, f.type, f.x, f.y);
   });
   petSyncSeat();
+  updateStorageCount();
 }
 
 function placeFurni(el, type, x, y) {
@@ -784,7 +785,7 @@ function setEditing(on) {
   $("#room-scene").classList.toggle("editing", on);
   $("#edit-bar").classList.toggle("hidden", !on);
   if (!on) selectFurni(null);
-  else if (!furnitureOf(state.room || {}).some((f) => f.placed)) $("#edit-hint").textContent = "房間還沒有家具，去商店逛逛吧！";
+  else if (!furnitureOf(state.room || {}).some((f) => f.placed)) $("#edit-hint").textContent = "房間還沒有家具，" + (storedFurniture(state.room).length ? "按「倉庫」把收起來的拿出來吧！" : "去商店逛逛吧！");
   else $("#edit-hint").textContent = "點一下家具選取，拖曳可以移動位置";
 }
 
@@ -929,9 +930,17 @@ function renderShop() {
   renderWearShop();
 
   // 倉庫
-  const list = $("#storage-list");
+  fillStorage($("#storage-list"), (f) => { switchView("view-pet"); setEditing(true); selectFurni(f.id); });
+}
+
+function storedFurniture(room) {
+  return furnitureOf(room || {}).filter((f) => !f.placed && FURNI_BY_ID[f.type]);
+}
+
+// 把倉庫裡的家具列出來（商店頁跟擺放模式的倉庫視窗共用）
+function fillStorage(list, afterPlace) {
   list.innerHTML = "";
-  const stored = furnitureOf(room).filter((f) => !f.placed && FURNI_BY_ID[f.type]);
+  const stored = storedFurniture(state.room);
   if (!stored.length) list.innerHTML = '<p class="tiny">倉庫是空的。在房間「擺放」模式把家具「收起來」就會放到這裡。</p>';
   stored.forEach((f) => {
     const row = document.createElement("div");
@@ -944,11 +953,25 @@ function renderShop() {
     btn.className = "btn"; btn.textContent = "擺出來";
     btn.onclick = () => run(btn, async () => {
       await state.backend.updateFurniture(state.roomId, f.id, { placed: true });
-      switchView("view-pet"); setEditing(true); selectFurni(f.id);
+      afterPlace(f);
     });
     row.append(cv, name, btn);
     list.append(row);
   });
+}
+
+function updateStorageCount() {
+  const n = storedFurniture(state.room).length;
+  $("#storage-count").textContent = n ? ` (${n})` : "";
+  if ($("#modal-storage").classList.contains("open")) openStorage();
+}
+
+function openStorage() {
+  fillStorage($("#storage-modal-list"), (f) => {
+    $("#modal-storage").classList.remove("open");
+    selectFurni(f.id);
+  });
+  $("#modal-storage").classList.add("open");
 }
 
 // ---------------- 服裝 ----------------
@@ -1642,6 +1665,8 @@ function bind() {
   $("#pet-wrap").addEventListener("click", onPetTap);
   petSchedule();
   $("#btn-edit-done").onclick = () => setEditing(false);
+  $("#btn-storage").onclick = openStorage;
+  $("#btn-storage-close").onclick = () => $("#modal-storage").classList.remove("open");
   $("#btn-flip").onclick = (e) => run(e.target, async () => {
     const f = furnitureOf(state.room).find((x) => x.id === selectedId);
     if (f) await state.backend.updateFurniture(state.roomId, f.id, { flip: !f.flip });
@@ -1651,7 +1676,7 @@ function bind() {
     if (!id) return;
     selectFurni(null);
     await state.backend.updateFurniture(state.roomId, id, { placed: false });
-    toast("收進倉庫了，可以到商店頁再擺出來");
+    toast("收進倉庫了，按「倉庫」就能再拿出來");
   });
   // 點房間空白處取消選取
   $("#room-scene").addEventListener("pointerdown", (e) => { if (editing && !e.target.classList.contains("furni")) selectFurni(null); });

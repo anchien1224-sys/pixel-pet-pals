@@ -98,6 +98,7 @@
             <span class="edit-hint" id="edit-hint">拖曳家具來移動位置</span>
             <button class="btn" id="btn-flip" disabled><i class="ic ic-flip"></i> 翻轉</button>
             <button class="btn" id="btn-store" disabled><i class="ic ic-box"></i> 收起來</button>
+            <button class="btn" id="btn-storage"><i class="ic ic-box"></i> 倉庫<span id="storage-count"></span></button>
             <button class="btn primary" id="btn-edit-done">完成</button>
           </div>
           <div class="pad">
@@ -313,6 +314,17 @@
       <div class="btn-row">
         <button class="btn" id="btn-prize-room">去房間看看</button>
         <button class="btn primary" id="btn-prize-ok">好耶！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 倉庫（擺放模式裡打開） -->
+  <div class="modal" id="modal-storage">
+    <div class="modal-box">
+      <h3><i class="ic ic-box"></i> 倉庫</h3>
+      <div id="storage-modal-list" class="storage-modal-list"></div>
+      <div class="btn-row">
+        <button class="btn primary" id="btn-storage-close">關閉</button>
       </div>
     </div>
   </div>
