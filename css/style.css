@@ -370,8 +370,6 @@ h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
 .cam-corner { position: absolute; width: 22px; height: 22px; border: 0 solid #fff; pointer-events: none; filter: drop-shadow(2px 2px 0 #0008); }
 .cam-corner.tl { top: 10px; left: 10px; border-width: 4px 0 0 4px; } .cam-corner.tr { top: 10px; right: 10px; border-width: 4px 4px 0 0; }
 .cam-corner.bl { bottom: 10px; left: 10px; border-width: 0 0 4px 4px; } .cam-corner.br { bottom: 10px; right: 10px; border-width: 0 4px 4px 0; }
-.cam-rec { position: absolute; top: 14px; left: 40px; color: #fff; font-size: 12px; display: flex; align-items: center; gap: 4px; text-shadow: 1px 1px 0 #000; }
-.cam-rec b { width: 8px; height: 8px; background: #ff5d73; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .cam-mission { position: absolute; top: 12px; right: 40px; max-width: 58%; background: #000a; color: var(--yellow); font-size: 12px; padding: 2px 6px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
