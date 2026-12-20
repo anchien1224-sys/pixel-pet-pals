@@ -1655,10 +1655,13 @@ function butterflyCanvas(colors = ["#ff8fb1", "#ffd84d"]) {
 }
 
 // 蝴蝶的計時器都記在 pet.bfT，換房間、去坐家具的時候一起取消
+// removeEl = false：只取消「寵物追過去」，蝴蝶照樣飛走、消失
 function stopButterfly(removeEl = true) {
+  clearTimeout(pet.bfChase);
+  if (!removeEl) return;
   (pet.bfT || []).forEach(clearTimeout);
   pet.bfT = [];
-  if (removeEl) document.querySelectorAll(".butterfly").forEach((b) => b.remove());
+  document.querySelectorAll(".butterfly").forEach((b) => b.remove());
 }
 
 function chaseButterfly() {
@@ -1673,11 +1676,11 @@ function chaseButterfly() {
   const midX = 25 + Math.random() * 50;
   requestAnimationFrame(() => requestAnimationFrame(() => { b.style.left = midX + "%"; b.style.top = 45 + Math.random() * 15 + "%"; }));
   petSay("蝴蝶！", 1500);
+  pet.bfChase = setTimeout(() => {
+    if (!state.room || pet.mode !== "idle") return;
+    petGoThen(midX, 88, () => { petAnim("q-hop", 1400); petSay(pick2(["抓不到～", "飛走了！", "等等我！"]), 2000); });
+  }, 700);
   pet.bfT = [
-    setTimeout(() => {
-      if (!state.room || pet.mode !== "idle") return;
-      petGoThen(midX, 88, () => { petAnim("q-hop", 1400); petSay(pick2(["抓不到～", "飛走了！", "等等我！"]), 2000); });
-    }, 700),
     setTimeout(() => { b.style.left = (fromLeft ? 108 : -10) + "%"; b.style.top = "10%"; }, 4300),
     setTimeout(() => b.remove(), 8500),
   ];
