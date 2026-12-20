@@ -1258,7 +1258,7 @@ function bind() {
       try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("邀請連結已複製，貼給好友吧！"); }
       catch { toast("房間代碼：" + state.roomId); }
     };
-    if (navigator.share) navigator.share({ title: "像素寵物屋", text, url }).catch((e) => { if (e.name !== "AbortError") copy(); });
+    if (navigator.share) navigator.share({ title: "50元寵物機", text, url }).catch((e) => { if (e.name !== "AbortError") copy(); });
     else copy();
   };
   $("#btn-set-pet").onclick = (e) => run(e.target, async () => {
