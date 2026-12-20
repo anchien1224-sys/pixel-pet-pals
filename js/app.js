@@ -242,9 +242,29 @@ function renderMembers() {
     const small = document.createElement("small");
     small.textContent = `餵了 ${feeds} 次`;
     li.append(name, small);
+    // 別人可以被移出（例如同一個人不小心用兩個帳號加入）
+    if (uid !== state.user.uid) {
+      const kick = document.createElement("button");
+      kick.className = "btn kick";
+      kick.textContent = "移出";
+      kick.onclick = () => kickMember(uid, info.name, kick);
+      li.append(kick);
+    }
     list.append(li);
   });
   $("#member-count").textContent = `${r.members.length} / 6`;
+}
+
+async function kickMember(uid, name, btn) {
+  const same = state.room.memberInfo[uid]?.name === state.profile.name;
+  const msg = same
+    ? `要把另一個「${name}」移出房間嗎？如果那是你在別的瀏覽器開的帳號，移出後就只剩現在這個。照片會留著。`
+    : `要把「${name}」移出房間嗎？照片會留著，之後他可以再用代碼加回來。`;
+  if (!(await ask(msg, "移出"))) return;
+  await run(btn, async () => {
+    await state.backend.removeMember(state.roomId, uid);
+    toast(`已經把「${name}」移出房間`);
+  });
 }
 
 function avatar(uid, name) {

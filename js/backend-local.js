@@ -45,6 +45,13 @@ export class LocalBackend {
   }
   async joinRoom() { throw new Error("試玩模式不能加入好友房間，請先設定 Firebase"); }
   async leaveRoom() { await this.saveProfile({ roomId: null }); }
+  async removeMember(roomId, uid) {
+    const r = this.data.rooms[roomId];
+    r.members = r.members.filter((x) => x !== uid);
+    const { [uid]: _gone, ...rest } = r.memberInfo;
+    r.memberInfo = rest;
+    this._save();
+  }
   async updateRoom(roomId, patch) { Object.assign(this.data.rooms[roomId], patch); this._save(); }
   async setMyName(roomId, name) {
     this.data.profile.name = name;

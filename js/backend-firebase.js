@@ -82,6 +82,14 @@ export class FirebaseBackend {
     return code;
   }
 
+  // 把別的成員移出房間（例如重複加入的帳號）
+  async removeMember(roomId, uid) {
+    await updateDoc(doc(this.db, "rooms", roomId), {
+      members: arrayRemove(uid),
+      [`memberInfo.${uid}`]: deleteField(),
+    });
+  }
+
   async leaveRoom(roomId) {
     await updateDoc(doc(this.db, "rooms", roomId), {
       members: arrayRemove(this.user.uid),
