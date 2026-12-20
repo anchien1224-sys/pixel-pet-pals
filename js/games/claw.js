@@ -5,6 +5,7 @@
 // ============================================================
 import { drawFurniture, FURNI_BY_ID } from "../furniture.js";
 import { rollPlush, CLAW_COST } from "../game.js";
+import { pixelCanvas } from "./pixel.js";
 
 export const info = {
   id: "claw",
@@ -14,7 +15,7 @@ export const info = {
   cost: CLAW_COST,
 };
 
-const W = 150, H = 184;
+const W = 150, H = 150;
 const RAIL = 26, PARK = 21, FLOOR = H - 44, WALL = 37; // 出口在左邊，WALL 是出口的隔板
 const BOTTOM = [45, 57, 69, 81, 93, 105, 117, 129, 140];
 const TOP = [51, 63, 75, 87, 99, 111, 123, 134];
@@ -23,25 +24,20 @@ const MOVE_TIME = 15;
 export function start(root, ctx) {
   const { pay, win, petCanvas } = ctx;
   root.innerHTML = `
-    <div class="cw-wrap"><canvas class="hp-canvas cw-canvas"></canvas></div>
+    <div class="cw-wrap arcade-screen"><canvas class="cw-canvas"></canvas></div>
     <div class="cw-bottom">
       <div class="cw-pet"><div class="bubble cw-bubble"></div></div>
-      <div class="cw-ctrl">
-        <button class="btn cw-l" aria-label="往左">◀</button>
-        <button class="btn primary cw-go"></button>
-        <button class="btn cw-r" aria-label="往右">▶</button>
+      <div class="arcade-deck">
+        <button class="ab ab-blue cw-l" aria-label="往左"><span>◀</span></button>
+        <button class="ab ab-red ab-big cw-go"><span></span></button>
+        <button class="ab ab-blue cw-r" aria-label="往右"><span>▶</span></button>
       </div>
     </div>`;
   const $ = (s) => root.querySelector(s);
   $(".cw-pet").prepend(petCanvas);
-  const cv = $("canvas"), g = cv.getContext("2d");
-  cv.width = W; cv.height = H;
-  const fit = () => {
-    const r = $(".cw-wrap").getBoundingClientRect();
-    const px = Math.max(1, Math.min(r.width / W, r.height / H));
-    cv.style.width = W * px + "px"; cv.style.height = H * px + "px";
-  };
-  fit();
+  const cv = $("canvas");
+  const P = pixelCanvas(cv, $(".cw-wrap"), W, H);
+  const fit = () => P.fit();
   addEventListener("resize", fit);
 
   // 娃娃的小圖先畫好
@@ -60,12 +56,12 @@ export function start(root, ctx) {
   if (!plushes.some((p) => FURNI_BY_ID[p.id].rarity === "rare") && Math.random() < 0.5) plushes[2 + Math.floor(Math.random() * 6)].id = "plush-gold";
 
   let state = "idle", cx = PARK, cy = RAIL + 4, grip = 0, hold = null, slipAt = -1, timer = 0;
-  let dir = 0, raf = 0, last = performance.now(), t = 0, dead = false, sayUntil = 0, aligned = false;
+  let dir = 0, raf = 0, last = performance.now(), t = 0, dead = false, sayUntil = 0, aligned = false, winFlash = 0;
 
   const say = (s, ms = 1800) => { $(".cw-bubble").textContent = s; sayUntil = performance.now() + ms; };
   const goBtn = $(".cw-go");
   function setButtons() {
-    goBtn.textContent = state === "idle" ? `投幣 ${CLAW_COST}` : state === "move" ? "夾！" : "…";
+    goBtn.firstChild.textContent = state === "idle" ? `投幣 ${CLAW_COST}` : state === "move" ? "夾！" : "…";
     goBtn.disabled = !(state === "idle" || state === "move");
     $(".cw-l").disabled = $(".cw-r").disabled = state !== "move";
   }
@@ -94,6 +90,7 @@ export function start(root, ctx) {
 
   function step(dt) {
     t += dt;
+    winFlash = Math.max(0, winFlash - dt);
     if (state === "move") {
       timer -= dt;
       cx = Math.max(PARK, Math.min(W - 10, cx + dir * 42 * dt));
@@ -154,6 +151,7 @@ export function start(root, ctx) {
       if (p.won) {
         if (p.y > FLOOR + 40) {
           p.gone = true;
+          winFlash = 2;
           say("夾到了！！", 3000);
           win({ kind: "furni", id: p.id });
         }
@@ -172,56 +170,91 @@ export function start(root, ctx) {
     if (performance.now() > sayUntil && state !== "idle") $(".cw-bubble").textContent = state === "move" ? `剩 ${Math.ceil(timer)} 秒` : "…";
   }
 
-  // ---------- 畫面 ----------
-  const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
-  function draw() {
-    // 機台外框
-    px(0, 0, W, H, "#ff8fb1");
-    px(0, 0, W, 2, "#ffc4d6"); px(0, 0, 2, H, "#ffc4d6"); px(W - 2, 0, 2, H, "#d9577f");
-    // 招牌燈
-    px(4, 3, W - 8, 15, "#1a1423");
-    for (let i = 0; i < 12; i++) px(8 + i * 11.5, 6, 4, 4, (Math.floor(t * 4) + i) % 3 ? "#ffd84d" : "#ff5d73");
-    g.fillStyle = "#fff6e6"; g.font = "8px DotGothic16, monospace"; g.textAlign = "center"; g.textBaseline = "top";
-    g.fillText("50 元 夾 娃 娃", W / 2, 9);
+  // ---------- 畫面（全部用像素格子畫）----------
+  const K = "#1a1423";
+  const back = P.layer((L) => {
+    // 機台外殼
+    L.rect(0, 0, W, H, K);
+    L.bevel(1, 1, W - 2, H - 2, "#ff8fb1", "#ffc4d6", "#d9577f", 2);
+    L.dither(3, H - 40, W - 6, 37, "#f07a9c");
+    // 招牌
+    L.rect(4, 3, W - 8, 17, K); L.rect(5, 4, W - 10, 15, "#3a1f4f"); L.dither(5, 4, W - 10, 15, "#2a1640");
     // 玻璃裡面
-    px(5, 20, W - 10, FLOOR - 16, "#1a1423");
-    px(6, 21, W - 12, FLOOR - 18, "#25204a");
-    for (let i = 0; i < 6; i++) px(6, 30 + i * 18, W - 12, 1, "#2c2654");
+    L.rect(4, 21, W - 8, FLOOR - 15, K);
+    L.rect(5, 22, W - 10, FLOOR - 17, "#25204a");
+    L.dither(5, 22, W - 10, 40, "#1d1940");
+    for (let x = 12; x < W - 8; x += 16) for (let y = 40; y < FLOOR - 24; y += 16) { L.rect(x, y, 1, 3, "#3a3370"); L.rect(x - 1, y + 1, 3, 1, "#3a3370"); }
+    // 軌道和小燈
+    L.rect(5, RAIL - 4, W - 10, 3, "#a99cc9"); L.rect(5, RAIL - 4, W - 10, 1, "#d8d2e6"); L.rect(5, RAIL - 2, W - 10, 1, "#5b606b");
     // 出口
-    px(6, FLOOR - 1, WALL - 8, 3, "#0b0816");
-    px(WALL - 3, FLOOR - 18, 3, 21, "#a99cc9"); px(WALL - 3, FLOOR - 18, 3, 1, "#fff6e6");
-    g.fillStyle = "#ffd84d"; g.font = "7px DotGothic16, monospace"; g.fillText("出口", (6 + WALL - 3) / 2, FLOOR - 14);
+    L.rect(5, FLOOR - 1, WALL - 7, 3, "#0b0816");
+    L.bevel(WALL - 3, FLOOR - 18, 3, 21, "#a99cc9", "#fff6e6", "#5b606b");
+    L.text("OUT", (5 + WALL - 3) / 2, FLOOR - 12, "#ffd84d", { align: "center" });
+    L.line(14, FLOOR - 5, 20, FLOOR - 5, "#ffd84d"); L.line(14, FLOOR - 5, 16, FLOOR - 7, "#ffd84d"); L.line(14, FLOOR - 5, 16, FLOOR - 3, "#ffd84d");
     // 地板
-    px(WALL, FLOOR, W - WALL - 6, 2, "#4a3f73");
+    L.rect(WALL, FLOOR, W - WALL - 5, 2, "#4a3f73"); L.dither(WALL, FLOOR + 1, W - WALL - 5, 1, "#2c2654");
+    // 下面的面板
+    L.rect(4, FLOOR + 3, W - 8, 1, K);
+    L.rect(9, FLOOR + 8, 28, 22, K); L.bevel(11, FLOOR + 10, 24, 17, "#0b0816", "#2c2654", "#000"); L.rect(11, FLOOR + 22, 24, 1, "#2c2654");
+    L.text("PRIZE", 23, FLOOR + 31, "#ffc4d6", { align: "center", shadow: "#a33a5a" });
+    L.rect(W / 2 - 9, FLOOR + 9, 18, 20, K); L.bevel(W / 2 - 8, FLOOR + 10, 16, 18, "#5b606b", "#d8d2e6", "#2c2654");
+    L.rect(W / 2 - 1, FLOOR + 13, 2, 10, K);
+    L.text("COIN", W / 2, FLOOR + 31, "#ffc4d6", { align: "center", shadow: "#a33a5a" });
+    L.rect(W - 42, FLOOR + 8, 30, 22, K); L.rect(W - 41, FLOOR + 9, 28, 20, "#1f0a12");
+    L.text("88", W - 27, FLOOR + 14, "#3a1424", { align: "center", k: 2 });
+    L.text("TIME", W - 27, FLOOR + 31, "#ffc4d6", { align: "center", shadow: "#a33a5a" });
+    // 螺絲
+    for (const [x, y] of [[6, FLOOR + 6], [W - 8, FLOOR + 6], [6, H - 7], [W - 8, H - 7]]) { L.rect(x, y, 2, 2, "#a33a5a"); L.rect(x, y, 1, 1, "#ffc4d6"); }
+  });
+  // 玻璃反光（蓋在娃娃上面）
+  const glass = P.layer((L) => {
+    for (let i = 0; i < 26; i++) { L.rect(14 + i * 0.5 - i, 24 + i * 1.5, 3, 2, "#ffffff14"); }
+    for (let i = 0; i < 14; i++) L.rect(W - 18 - i * 0.6, 30 + i * 2, 1, 2, "#ffffff10");
+  });
+
+  function draw() {
+    P.paste(back);
+    // 招牌燈（會跑馬燈）
+    const step = Math.floor(t * 6);
+    for (let i = 0; i < 18; i++) {
+      const x = 7 + i * 8, on = (i + step) % 3 === 0;
+      P.rect(x, 5, 2, 2, on ? "#ffd84d" : "#7a4a2a"); P.rect(x, 16, 2, 2, (i + step) % 3 === 1 ? "#ff5d73" : "#7a2a3a");
+    }
+    P.cjk("50元夾娃娃", W / 2, 7.5, 9, "#ffd84d", "#ff5d73");
     // 娃娃
     for (const p of [...plushes].sort((a, b) => a.y - b.y)) {
       const { w, h } = size(p.id);
       if (p.y - h > FLOOR + 3) continue;
-      g.drawImage(sprite(p.id), Math.round(p.x - w / 2), Math.round(p.y - h));
-      if (p.id === "plush-gold" && Math.floor(t * 3 + p.x) % 4 === 0) px(p.x + 3, p.y - h - 1, 1, 1, "#fff");
+      P.g.drawImage(sprite(p.id), Math.round(p.x - w / 2), Math.round(p.y - h));
+      if (p.id === "plush-gold") {
+        const k = Math.floor(t * 3 + p.x) % 4;
+        if (k === 0) { P.rect(p.x + 4, p.y - h - 2, 1, 3, "#fff"); P.rect(p.x + 3, p.y - h - 1, 3, 1, "#fff"); }
+      }
     }
-    // 軌道 + 爪子
-    px(6, RAIL - 4, W - 12, 3, "#a99cc9");
-    px(cx - 5, RAIL - 5, 10, 4, "#5b606b"); px(cx - 5, RAIL - 5, 10, 1, "#d8d2e6");
-    px(cx, RAIL - 1, 1, cy - RAIL + 1, "#d8d2e6");
-    px(cx - 3, cy, 7, 4, "#ffd84d"); px(cx - 3, cy, 7, 1, "#fff3a8"); px(cx - 3, cy + 3, 7, 1, "#e0a82e");
-    const spread = 2 + (1 - Math.max(-1, Math.min(1, grip))) * 2; // 1（閉）～ 6（開）
-    for (let i = 0; i < 7; i++) {
-      const k = i / 6, off = Math.round(1 + spread * Math.sin(k * Math.PI * 0.8));
-      px(cx - off - 1, cy + 4 + i, 2, 1, "#d8d2e6");
-      px(cx + off, cy + 4 + i, 2, 1, "#d8d2e6");
+    // 天車 + 繩子 + 爪子
+    P.bevel(cx - 6, RAIL - 6, 12, 5, "#5b606b", "#d8d2e6", "#2c2654");
+    P.rect(cx - 1, RAIL - 1, 2, 1, K);
+    P.rect(cx, RAIL - 1, 1, cy - RAIL + 1, "#d8d2e6");
+    P.bevel(cx - 4, cy, 9, 5, "#ffd84d", "#fff3a8", "#e0a82e");
+    P.rect(cx - 1, cy + 1, 3, 2, "#ff5d73");
+    const open = 1 - Math.max(-1, Math.min(1, grip)); // 0（閉）～ 2（全開）
+    for (const side of [-1, 1]) {
+      const x0 = cx + side * 3, xm = cx + side * (3 + open * 2), x1 = cx + side * (1 + open * 2.5);
+      P.line(x0, cy + 5, xm, cy + 8, "#d8d2e6", 2);
+      P.line(xm, cy + 8, x1, cy + 12, "#d8d2e6", 2);
+      P.rect(x1 - (side < 0 ? 0 : 1), cy + 12, 2, 1, "#8a8f98");
     }
-    // 玻璃反光
-    g.fillStyle = "#ffffff12";
-    g.beginPath(); g.moveTo(16, 21); g.lineTo(30, 21); g.lineTo(10, 60); g.lineTo(6, 60); g.closePath(); g.fill();
-    // 下面的面板
-    px(5, FLOOR + 4, W - 10, H - FLOOR - 8, "#d9577f");
-    px(9, FLOOR + 8, 28, 22, "#1a1423"); px(11, FLOOR + 10, 24, 18, "#0b0816");
-    g.fillStyle = "#ffc4d6"; g.font = "7px DotGothic16, monospace"; g.fillText("PRIZE", 23, FLOOR + 31);
-    px(W - 40, FLOOR + 10, 26, 14, "#1a1423");
-    g.fillStyle = state === "move" ? "#ff5d73" : "#5b606b"; g.font = "10px DotGothic16, monospace";
-    g.fillText(state === "move" ? String(Math.max(0, Math.ceil(timer))).padStart(2, "0") : "--", W - 27, FLOOR + 12);
-    px(W / 2 - 3, FLOOR + 12, 6, 12, "#1a1423"); px(W / 2 - 1, FLOOR + 14, 2, 8, "#ffd84d");
+    P.paste(glass);
+    // 玻璃上的字
+    const blink = Math.floor(t * 2) % 2 === 0;
+    if (state === "idle" && blink) P.text("INSERT COIN", W / 2 + 8, 32, "#ffd84d", { align: "center", shadow: K });
+    if (state === "move" && t % 1 < 0.6 && timer > MOVE_TIME - 1.5) P.text("GO!", W / 2 + 8, 32, "#7cdc8c", { align: "center", k: 2, shadow: K });
+    if (winFlash > 0 && Math.floor(winFlash * 8) % 2 === 0) P.text("WIN!", W / 2 + 8, 34, "#ffd84d", { align: "center", k: 3, shadow: "#ff5d73" });
+    // 計時器
+    const shown = state === "move" ? String(Math.max(0, Math.ceil(timer))).padStart(2, "0") : "--";
+    P.text(shown, W - 27, FLOOR + 14, state === "move" && timer < 5 && blink ? "#ffd84d" : "#ff5d73", { align: "center", k: 2 });
+    // 投幣口的燈
+    P.rect(W / 2 - 1, FLOOR + 13, 2, 10, state === "idle" && blink ? "#ffd84d" : K);
   }
 
   function loop(now) {
@@ -234,8 +267,8 @@ export function start(root, ctx) {
 
   // ---------- 操作 ----------
   const holdBtn = (el, d) => {
-    el.addEventListener("pointerdown", (e) => { e.preventDefault(); if (state === "move") dir = d; });
-    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, () => { if (dir === d) dir = 0; }));
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); if (state === "move") { dir = d; el.classList.add("down"); } });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, () => { el.classList.remove("down"); if (dir === d) dir = 0; }));
   };
   holdBtn($(".cw-l"), -1); holdBtn($(".cw-r"), 1);
   goBtn.onclick = onGo;
@@ -249,7 +282,7 @@ export function start(root, ctx) {
   addEventListener("keydown", onKey); addEventListener("keyup", onKey);
 
   return {
-    busy: () => state !== "idle",
+    busy: () => ["paying", "move", "down", "close", "up", "carry", "release"].includes(state),
     leaveText: "爪子還在動！現在離開，這次投的金幣不會退喔。",
     destroy() { dead = true; cancelAnimationFrame(raf); removeEventListener("keydown", onKey); removeEventListener("keyup", onKey); removeEventListener("resize", fit); },
     _debug: () => ({ state, cx, plushes }),

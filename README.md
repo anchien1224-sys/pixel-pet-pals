@@ -40,7 +40,8 @@ pixel-pet-pals/
 │   │   ├── hoops.js        ← 投籃機
 │   │   ├── guess.js        ← 猜數字（終極密碼）
 │   │   ├── claw.js         ← 夾娃娃機
-│   │   └── gacha.js        ← 扭蛋機
+│   │   ├── gacha.js        ← 扭蛋機
+│   │   └── pixel.js        ← 像素畫工具（點陣字、像素圓，讓機台畫面不糊）
 │   ├── app.js              ← 畫面邏輯
 │   ├── backend-firebase.js ← Firebase 連線
 │   └── backend-local.js    ← 本機試玩模式（還沒設定 Firebase 時使用）

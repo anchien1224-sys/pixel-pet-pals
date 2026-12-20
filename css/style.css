@@ -399,3 +399,33 @@ h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
 .prize-thumb canvas { image-rendering: pixelated; }
 @keyframes prizeIn { from { transform: scale(.3) rotate(-10deg); } 60% { transform: scale(1.15); } }
 .prize-name { font-size: 18px; display: block; }
+
+/* ---------- 復古街機（夾娃娃機、扭蛋機）---------- */
+.game-body.arcade-bg { background:
+  radial-gradient(#ffffff0d 1px, transparent 1.5px) 0 0 / 8px 8px,
+  linear-gradient(#16122a, #0b0816); }
+.arcade-screen { position: relative; }
+.arcade-screen canvas { display: block; box-shadow: 0 0 0 3px var(--line), 0 6px 0 3px #00000066; }
+/* 掃描線，像舊電視 */
+.arcade-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, #0000 0 2px, #00000018 2px 3px); }
+.arcade-deck { --pix: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 12px; align-items: center; padding: 12px;
+  background: repeating-conic-gradient(#2c2454 0 25%, #261f49 0 50%) 0 0 / 4px 4px;
+  box-shadow: 0 0 0 3px var(--line), inset 0 3px 0 #4a3f7a, inset 0 -3px 0 #16122a; }
+.arcade-deck.one { grid-template-columns: 1fr; padding: 12px 18%; }
+.ab { --c: #ff5d73; --hi: #ff9aa8; --lo: #c23a52; border: 0; padding: 4px; height: 64px; background: var(--line); cursor: pointer; touch-action: none;
+  font-family: inherit; clip-path: var(--pix); -webkit-tap-highlight-color: transparent; }
+.ab span { display: grid; place-items: center; height: 100%; background: var(--c); color: var(--line); font-size: 20px; letter-spacing: 1px;
+  box-shadow: inset -5px -5px 0 var(--lo), inset 5px 5px 0 var(--hi); clip-path: var(--pix); }
+.ab-big { height: 76px; }
+.ab-big span { font-size: 20px; text-shadow: 2px 2px 0 var(--hi); }
+.ab:active span, .ab.down span { box-shadow: inset 5px 5px 0 var(--lo); transform: translateY(3px); }
+.ab:disabled { cursor: default; }
+.ab:disabled span { filter: grayscale(.7) brightness(.7); }
+.ab-blue { --c: #6fc3ff; --hi: #b5e3ff; --lo: #3d7fc4; }
+.ab-red { --c: #ff5d73; --hi: #ff9aa8; --lo: #c23a52; }
+.ab-yellow { --c: #ffd84d; --hi: #fff3a8; --lo: #e0a82e; }
+.cw-pet .bubble { box-shadow: 0 0 0 3px var(--line), 3px 3px 0 3px #00000055; }

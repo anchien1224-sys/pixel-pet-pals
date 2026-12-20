@@ -1128,6 +1128,7 @@ function openGame(id) {
   $("#game-overlay").classList.add("open");
   const body = $("#game-body");
   body.innerHTML = "";
+  body.classList.toggle("arcade-bg", !!mod.info.machine);
   if (mod.info.machine) {
     renderMachineCoins();
     gameRun = mod.start(body, {
