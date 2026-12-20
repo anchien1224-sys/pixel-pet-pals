@@ -74,6 +74,14 @@ async function boot() {
   if (joinCode) $("#setup-code").value = joinCode.toUpperCase();
 
   drawSprite($("#login-pet"), "egg");
+  // 載入畫面的百分比跟著進度條跑
+  setInterval(() => {
+    const fill = $("#load-fill");
+    const ld = $("#screen-loading");
+    if (!ld.classList.contains("active") || ld.classList.contains("screen-done")) return;
+    const pct = Math.round((fill.offsetWidth / fill.parentElement.clientWidth) * 100);
+    $("#load-pct").textContent = Math.min(100, pct) + "%";
+  }, 100);
   renderSpeciesPicker($("#setup-species"), state.setupSpecies, (id) => { state.setupSpecies = id; });
   state.backend.onAuth(onAuthChanged);
   setInterval(() => { if (state.room) { renderPet(); renderMissions(); } refreshTimes(); }, 60 * 1000);
@@ -109,7 +117,30 @@ function cleanup() {
   closeGame();
 }
 
+let loadDoneTimer = 0;
 function show(id) {
+  const ld = $("#screen-loading");
+  const wasLoading = ld.classList.contains("active") && !ld.classList.contains("screen-done");
+  clearTimeout(loadDoneTimer);
+  if (id === "screen-loading") {
+    if (!wasLoading) {
+      // 重新開始跑進度條
+      ld.classList.remove("screen-done");
+      const fill = $("#load-fill");
+      fill.style.animation = "none"; void fill.offsetWidth; fill.style.animation = "";
+      $("#load-pct").textContent = "0%";
+    }
+    return switchScreen(id);
+  }
+  switchScreen(id);
+  if (wasLoading) {
+    // 載入完成：下一個畫面已經準備好了，載入畫面蓋在上面讓進度條衝到 100% 再淡出
+    ld.classList.add("screen-done");
+    $("#load-pct").textContent = "100%";
+    loadDoneTimer = setTimeout(() => ld.classList.remove("screen-done"), 450);
+  } else ld.classList.remove("screen-done");
+}
+function switchScreen(id) {
   $$(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
 }
 

@@ -68,8 +68,22 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 /* 登入 */
 .logo { font-size: 30px; margin: 10px 0 4px; color: var(--pink); text-shadow: 3px 3px 0 var(--line); }
 .sub { color: var(--muted); margin: 0 0 20px; }
-.loader { width: 24px; height: 24px; margin: 0 auto 10px; background: var(--pink); animation: spin 1s steps(4) infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+/* 載入中：像素進度條（一顯示就開始跑，越接近終點越慢） */
+.load-pet { width: 64px; height: 64px; display: block; margin: 0 auto 14px; box-shadow: 0 0 0 3px var(--line); image-rendering: pixelated; animation: bob 0.8s steps(2) infinite; }
+.pbar { width: min(260px, 72%); height: 24px; margin: 0 auto 12px; padding: 4px; background: var(--line);
+  box-shadow: 0 0 0 3px var(--pink-d); }
+.pbar-fill { height: 100%; width: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 12px, var(--line) 12px 15px),
+    repeating-linear-gradient(45deg, var(--pink) 0 6px, #ffc4d6 6px 12px);
+  background-size: auto, 34px 34px;
+  animation: loadfill 8s cubic-bezier(.15, .75, .25, 1) forwards, loadstripe .5s steps(4) infinite; }
+#screen-loading.screen-done { display: flex; z-index: 90; background: var(--bg); animation: loadout .2s .25s forwards; pointer-events: none; }
+.screen-done .pbar-fill { width: 100% !important; animation: none; transition: width .2s; }
+@keyframes loadout { to { opacity: 0; } }
+@keyframes loadfill { 0% { width: 0; } 100% { width: 96%; } }
+@keyframes loadstripe { to { background-position: 0 0, 34px 0; } }
+.load-text { color: var(--muted); }
+.load-text b { color: var(--pink); display: inline-block; min-width: 3em; text-align: left; }
 
 /* 上方列 */
 .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;
