@@ -357,7 +357,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 /* 投籃機 */
 .hp-wrap { flex: 1; display: grid; place-items: center; position: relative; min-height: 0; }
 .hp-canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; box-shadow: 0 0 0 var(--px) var(--line); }
-.hp-hint { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); background: var(--line); padding: 6px 10px; font-size: 13px; white-space: nowrap; animation: bob 1s steps(2) infinite; pointer-events: none; }
+.hp-hint { position: absolute; top: 49%; left: 0; right: 0; margin: 0 auto; width: max-content; background: var(--line); padding: 6px 10px; font-size: 13px; white-space: nowrap; animation: bob 1s steps(2) infinite; pointer-events: none; }
 
 /* 猜數字 */
 .gs-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-y: auto; }
