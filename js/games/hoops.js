@@ -4,6 +4,8 @@
 //  金幣：每 3 分 = 1 金幣（一局最多 20）
 // ============================================================
 
+import { pixelCanvas } from "./pixel.js";
+
 export const info = {
   id: "hoops",
   name: "投籃機",
@@ -15,12 +17,11 @@ const TIME = 40, G = 620, W = 160;
 
 export function start(root, { onScore, onEnd }) {
   root.innerHTML = `<div class="hp-wrap"><canvas class="hp-canvas"></canvas><div class="hp-hint">按住籃球，往籃框方向滑出去！</div></div>`;
-  const cv = root.querySelector("canvas"), ctx = cv.getContext("2d");
+  const cv = root.querySelector("canvas");
   const rect = root.getBoundingClientRect();
   const H = Math.round(Math.min(W * 1.9, Math.max(W * 1.3, (W * rect.height) / rect.width)));
-  cv.width = W; cv.height = H;
-  const px = Math.min(rect.width / W, rect.height / H);
-  cv.style.width = W * px + "px"; cv.style.height = H * px + "px";
+  // 整數倍放大，球和字都不會糊
+  const P = pixelCanvas(cv, root.querySelector(".hp-wrap"), W, H);
   const hint = root.querySelector(".hp-hint");
 
   const rimY = Math.round(H * 0.3), rimW = 30, R = 9;
@@ -72,7 +73,7 @@ export function start(root, { onScore, onEnd }) {
         score += pts;
         onScore(score);
         netShake = 0.4;
-        texts.push({ x: hx, y: rimY - 14, t: 0, s: b.touched ? `+${pts}` : `+${pts} 刷！` });
+        texts.push({ x: hx, y: rimY - 14, t: 0, s: `+${pts}`, swish: !b.touched });
       }
     }
     balls = balls.filter((b) => b.y < H + 30 && b.t < 4);
@@ -85,57 +86,70 @@ export function start(root, { onScore, onEnd }) {
     }
   }
 
-  function px1(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+  const K = "#1a1423";
   function drawBall(b) {
     const r = Math.max(4, Math.round(R * (1 - 0.42 * b.z)));
     const x = Math.round(b.x), y = Math.round(b.y);
-    ctx.fillStyle = "#1a1423";
-    ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ff8a3c";
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffb27a"; ctx.fillRect(x - r + 2, y - r + 2, 2, 2);
-    ctx.fillStyle = "#7a3510"; ctx.fillRect(x - r, y, r * 2, 1); ctx.fillRect(x, y - r, 1, r * 2);
+    P.disc(x, y, r + 1, K);
+    P.disc(x, y, r, "#ff8a3c");
+    P.disc(x, y, r, "#d9662a", Math.ceil(r / 2)); // 下半部陰影
+    P.rect(x - r, y, r * 2 + 1, 1, "#7a3510"); P.rect(x, y - r, 1, r * 2 + 1, "#7a3510");
+    P.rect(x - Math.ceil(r / 2), y - Math.ceil(r / 2), 2, 2, "#ffd1a8");
   }
+  // 不會動的機台背景先畫好
+  const back = P.layer((B) => {
+    B.clear("#1b1633");
+    for (let y = 0; y < H; y += 8) B.rect(0, y, W, 4, "#211a3f");
+    // 地板斜坡（一排一排畫成梯形）
+    const top = Math.round(H * 0.5);
+    for (let y = top; y < H; y++) {
+      const k = (y - top) / (H - top), half = Math.round(W * 0.12 + k * (W / 2 - 6 - W * 0.12));
+      B.rect(W / 2 - half, y, half * 2, 1, "#2c2450");
+    }
+    for (let y = top + 6; y < H; y += 10) B.dither(6, y, W - 12, 1, "#3a2f63", y);
+    // 兩側的燈條
+    B.rect(0, 0, 6, H, "#ff5d73"); B.rect(W - 6, 0, 6, H, "#ff5d73");
+    B.rect(5, 0, 1, H, "#c23a52"); B.rect(W - 6, 0, 1, H, "#c23a52");
+  });
   function draw() {
-    // 背景：投籃機的機台
-    ctx.fillStyle = "#1b1633"; ctx.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 8) px1(0, y, W, 4, "#211a3f");
-    px1(0, 0, 6, H, "#ff5d73"); px1(W - 6, 0, 6, H, "#ff5d73");
-    for (let y = 4; y < H; y += 12) { px1(2, y, 2, 4, "#ffd84d"); px1(W - 4, y, 2, 4, "#ffd84d"); }
-    // 地板斜坡
-    ctx.fillStyle = "#2c2450"; ctx.beginPath(); ctx.moveTo(6, H); ctx.lineTo(W - 6, H); ctx.lineTo(W * 0.62, H * 0.5); ctx.lineTo(W * 0.38, H * 0.5); ctx.fill();
+    P.paste(back);
+    // 跑馬燈：每 0.25 秒輪流亮
+    const blink = Math.floor(elapsed * 4) % 2;
+    for (let y = 4, i = 0; y < H; y += 12, i++) {
+      const on = (i + blink) % 2 === 0;
+      P.rect(2, y, 2, 4, on ? "#ffd84d" : "#8a5a1a"); P.rect(W - 4, y, 2, 4, on ? "#8a5a1a" : "#ffd84d");
+    }
     // 籃板
     const bx = Math.round(hx);
-    px1(bx - 26, rimY - 36, 52, 34, "#1a1423");
-    px1(bx - 25, rimY - 35, 50, 32, "#f4ecff");
-    px1(bx - 9, rimY - 20, 18, 14, "#ff5d73"); px1(bx - 7, rimY - 18, 14, 10, "#f4ecff");
+    P.rect(bx - 26, rimY - 36, 52, 34, K);
+    P.bevel(bx - 25, rimY - 35, 50, 32, "#f4ecff", "#ffffff", "#c9bfe0");
+    P.rect(bx - 9, rimY - 20, 18, 14, "#ff5d73"); P.rect(bx - 7, rimY - 18, 14, 10, "#f4ecff");
     // 籃框後半
-    px1(bx - rimW / 2, rimY - 2, rimW, 2, "#b5501f");
+    P.rect(bx - rimW / 2, rimY - 2, rimW, 2, "#b5501f");
     // 已經到籃框深度的球（畫在籃框後面）
     balls.filter((b) => b.z >= 0.95).forEach(drawBall);
     // 籃框前半 + 網子
-    px1(bx - rimW / 2 - 1, rimY, rimW + 2, 2, "#ff8a3c");
+    P.rect(bx - rimW / 2 - 1, rimY, rimW + 2, 2, "#ff8a3c");
     const sway = netShake > 0 ? Math.round(Math.sin(netShake * 40)) : 0;
     for (let i = 0; i <= 5; i++) {
       const nx = bx - rimW / 2 + 2 + i * ((rimW - 4) / 5);
-      for (let j = 0; j < 5; j++) px1(nx + (j % 2 ? 1 : -1) * 0.5 + sway + (nx < bx ? j * 0.6 : -j * 0.6), rimY + 2 + j * 3, 1, 2, "#f4ecff");
+      for (let j = 0; j < 5; j++) P.rect(nx + sway + (nx < bx ? j * 0.6 : -j * 0.6), rimY + 2 + j * 3, 1, 2, "#f4ecff");
     }
     // 還在飛過來的球（在籃框前面）
     balls.filter((b) => b.z < 0.95).forEach(drawBall);
     if (ready && !over) drawBall({ x: startX, y: startY, z: 0 });
     // 拖曳中的瞄準線
-    if (aim) {
-      ctx.fillStyle = "#ffd84d";
-      for (let i = 1; i <= 6; i++) px1(startX + aim.dx * 0.35 * i, startY + aim.dy * 0.35 * i, 2, 2, "#ffd84d");
-    }
+    if (aim) for (let i = 1; i <= 6; i++) P.rect(startX + aim.dx * 0.35 * i, startY + aim.dy * 0.35 * i, 2, 2, "#ffd84d");
     // 文字
-    ctx.textAlign = "center";
-    ctx.font = "10px DotGothic16, monospace";
-    texts.forEach((t) => { ctx.fillStyle = "#ffd84d"; ctx.fillText(t.s, t.x, t.y - t.t * 20); });
-    ctx.fillStyle = timeLeft <= 10 ? "#ff5d73" : "#f4ecff";
-    ctx.font = "12px DotGothic16, monospace";
-    ctx.fillText(`⏱ ${Math.ceil(timeLeft)}`, W / 2, H - 4);
-    if (timeLeft <= 10 && !over) { ctx.fillStyle = "#ffd84d"; ctx.font = "9px DotGothic16, monospace"; ctx.fillText("最後衝刺！每球 3 分", W / 2, 14); }
+    texts.forEach((t) => {
+      const y = t.y - t.t * 20;
+      P.text(t.s, t.x - (t.swish ? 10 : 0), y, "#ffd84d", { align: "center", shadow: K });
+      if (t.swish) P.cjk("刷！", t.x + 10, y - 2, 9, "#7cdc8c", K);
+    });
+    const left = Math.ceil(timeLeft), hurry = timeLeft <= 10;
+    P.rect(W / 2 - 20, H - 12, 40, 10, K);
+    P.text("TIME " + String(left).padStart(2, "0"), W / 2, H - 9, hurry ? "#ff5d73" : "#f4ecff", { align: "center" });
+    if (hurry && !over && blink) P.cjk("最後衝刺！每球 3 分", W / 2, 8, 9, "#ffd84d", K);
   }
 
   function loop(t) {

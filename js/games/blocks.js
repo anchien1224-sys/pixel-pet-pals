@@ -33,23 +33,29 @@ export function start(root, { onScore, onEnd }) {
         <canvas class="bk-next" width="48" height="48"></canvas>
         <div class="bk-label">消除</div><b class="bk-lines">0</b>
         <div class="bk-label">等級</div><b class="bk-level">1</b>
-        <button class="btn bk-pause">暫停</button>
+        <button class="ab ab-yellow bk-pause"><span>暫停</span></button>
       </div>
     </div>
-    <div class="bk-pad">
-      <button class="btn" data-k="left">◀</button>
-      <button class="btn" data-k="rot">⟳</button>
-      <button class="btn" data-k="right">▶</button>
-      <button class="btn" data-k="down">▼</button>
-      <button class="btn primary" data-k="drop">⤓</button>
+    <div class="arcade-deck bk-pad">
+      <button class="ab ab-blue" data-k="left" aria-label="左"><span>◀</span></button>
+      <button class="ab ab-yellow" data-k="rot" aria-label="旋轉"><span><i class="ic ic-rot"></i></span></button>
+      <button class="ab ab-blue" data-k="right" aria-label="右"><span>▶</span></button>
+      <button class="ab ab-blue" data-k="down" aria-label="下"><span>▼</span></button>
+      <button class="ab ab-red" data-k="drop" aria-label="直接落下"><span><i class="ic ic-drop"></i></span></button>
     </div>`;
   const board = root.querySelector(".bk-board"), ctx = board.getContext("2d");
   const nextCv = root.querySelector(".bk-next"), nctx = nextCv.getContext("2d");
 
   // 依可用空間決定格子大小
   const avail = root.getBoundingClientRect();
-  const cell = Math.max(12, Math.floor(Math.min((avail.width - 110) / COLS, (avail.height - 90) / ROWS)));
-  board.width = COLS * cell; board.height = ROWS * cell;
+  const cell = Math.max(12, Math.floor(Math.min((avail.width - 110) / COLS, (avail.height - 110) / ROWS)));
+  // 用螢幕的實際像素來畫，方塊邊緣才會銳利
+  const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  board.width = COLS * cell * dpr; board.height = ROWS * cell * dpr;
+  board.style.width = COLS * cell + "px"; board.style.height = ROWS * cell + "px";
+  ctx.scale(dpr, dpr);
+  nextCv.width = nextCv.height = 48 * dpr; nextCv.style.width = nextCv.style.height = "48px";
+  nctx.scale(dpr, dpr);
 
   const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(-1));
   let piece, next = randPiece(), score = 0, lines = 0, level = 1;
@@ -118,16 +124,24 @@ export function start(root, { onScore, onEnd }) {
     onEnd({ score, coins: Math.min(info.maxCoins, lines), text: `消了 ${lines} 排，得到 ${score} 分` });
   }
 
+  // 一格方塊：外框 + 亮邊 + 暗邊（像素風的立體感）
   function drawCell(c, x, y, size, col, ghost = false) {
-    if (ghost) { c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(x * size + 2, y * size + 2, size - 4, size - 4); return; }
-    c.fillStyle = "#0b0816"; c.fillRect(x * size, y * size, size, size);
-    c.fillStyle = col; c.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-    c.fillStyle = "#ffffff55"; c.fillRect(x * size + 1, y * size + 1, size - 2, Math.max(2, size / 6));
-    c.fillStyle = "#00000033"; c.fillRect(x * size + 1, y * size + size - 1 - Math.max(2, size / 6), size - 2, Math.max(2, size / 6));
+    const px = x * size, py = y * size, b = Math.max(2, Math.round(size / 6));
+    if (ghost) {
+      c.fillStyle = col;
+      c.fillRect(px + 2, py + 2, size - 4, 2); c.fillRect(px + 2, py + size - 4, size - 4, 2);
+      c.fillRect(px + 2, py + 2, 2, size - 4); c.fillRect(px + size - 4, py + 2, 2, size - 4);
+      return;
+    }
+    c.fillStyle = "#0b0816"; c.fillRect(px, py, size, size);
+    c.fillStyle = col; c.fillRect(px + 1, py + 1, size - 2, size - 2);
+    c.fillStyle = "#ffffff66"; c.fillRect(px + 1, py + 1, size - 2, b); c.fillRect(px + 1, py + 1, b, size - 2);
+    c.fillStyle = "#00000040"; c.fillRect(px + 1, py + size - 1 - b, size - 2, b); c.fillRect(px + size - 1 - b, py + 1, b, size - 2);
   }
   function draw() {
+    const bw = COLS * cell, bh = ROWS * cell;
     ctx.fillStyle = flash > 0 ? "#3a2f63" : "#1b1633";
-    ctx.fillRect(0, 0, board.width, board.height);
+    ctx.fillRect(0, 0, bw, bh);
     ctx.fillStyle = "#ffffff08";
     for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) if ((x + y) % 2) ctx.fillRect(x * cell, y * cell, cell, cell);
     grid.forEach((r, y) => r.forEach((t, x) => { if (t >= 0) drawCell(ctx, x, y, cell, COLORS[t]); }));
@@ -138,9 +152,9 @@ export function start(root, { onScore, onEnd }) {
       piece.m.forEach((r, y) => r.forEach((v, x) => { if (v && piece.y + y >= 0) drawCell(ctx, piece.x + x, piece.y + y, cell, COLORS[piece.t]); }));
     }
     if (paused) {
-      ctx.fillStyle = "#000000aa"; ctx.fillRect(0, 0, board.width, board.height);
-      ctx.fillStyle = "#fff"; ctx.font = `${cell}px DotGothic16, monospace`; ctx.textAlign = "center";
-      ctx.fillText("暫停中", board.width / 2, board.height / 2);
+      ctx.fillStyle = "#000000aa"; ctx.fillRect(0, 0, bw, bh);
+      ctx.fillStyle = "#ffd84d"; ctx.font = `${cell}px DotGothic16, monospace`; ctx.textAlign = "center";
+      ctx.fillText("暫停中", bw / 2, bh / 2);
     }
   }
   function drawNext() {
@@ -168,7 +182,7 @@ export function start(root, { onScore, onEnd }) {
   const act = { left: () => move(-1), right: () => move(1), rot: turn, down: soft, drop: hard };
   const doAct = (k) => { if (!over && !paused) act[k](); };
   let repeat = null;
-  root.querySelectorAll(".bk-pad .btn").forEach((b) => {
+  root.querySelectorAll(".bk-pad .ab").forEach((b) => {
     const k = b.dataset.k;
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();

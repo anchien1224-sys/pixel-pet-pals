@@ -81,6 +81,8 @@ export function applyFeed(room, { uid, mission = false, now = Date.now() }) {
       lastFedAt: now,
       lastFedBy: uid,
       totalFeeds: (room.totalFeeds || 0) + 1,
+      // 每個人餵了幾次（動態牆只會載入最近 50 張，所以另外記）
+      memberInfo: { ...room.memberInfo, [uid]: { ...(room.memberInfo?.[uid] || {}), feeds: (room.memberInfo?.[uid]?.feeds || 0) + 1 } },
     },
     result: { gained, leveledUp, evolved, level, stage: stageOf(level), coins: mission ? MISSION_COINS : 0 },
   };
@@ -93,27 +95,28 @@ export function applyRevive(room, { now = Date.now() } = {}) {
 }
 
 // ---------------- 每日任務 ----------------
+// 每日任務（圖示在 icons.js，名字是 m-任務id）
 export const MISSION_POOL = [
-  { id: "lunch",   icon: "🍱", text: "拍今天的午餐" },
-  { id: "sky",     icon: "☁️", text: "拍天空" },
-  { id: "drink",   icon: "🧋", text: "拍你現在喝的飲料" },
-  { id: "shoes",   icon: "👟", text: "拍你今天穿的鞋子" },
-  { id: "green",   icon: "🌿", text: "拍一個綠色植物" },
-  { id: "window",  icon: "🪟", text: "拍窗外的風景" },
-  { id: "desk",    icon: "🖥️", text: "拍你的桌面" },
-  { id: "red",     icon: "🍎", text: "拍一個紅色的東西" },
-  { id: "selfie",  icon: "🤳", text: "來張自拍" },
-  { id: "snack",   icon: "🍪", text: "拍今天的點心" },
-  { id: "street",  icon: "🚏", text: "拍路上看到的有趣東西" },
-  { id: "animal",  icon: "🐈", text: "拍一隻動物" },
-  { id: "light",   icon: "💡", text: "拍一盞燈" },
-  { id: "book",    icon: "📚", text: "拍你正在看的東西" },
-  { id: "hand",    icon: "✌️", text: "拍你的手比個手勢" },
-  { id: "dinner",  icon: "🍜", text: "拍今天的晚餐" },
-  { id: "circle",  icon: "⭕", text: "拍一個圓形的東西" },
-  { id: "old",     icon: "🧸", text: "拍一個有回憶的物品" },
-  { id: "shadow",  icon: "🌗", text: "拍一個影子" },
-  { id: "flower",  icon: "🌸", text: "拍一朵花" },
+  { id: "lunch",   text: "拍今天的午餐" },
+  { id: "sky",     text: "拍天空" },
+  { id: "drink",   text: "拍你現在喝的飲料" },
+  { id: "shoes",   text: "拍你今天穿的鞋子" },
+  { id: "green",   text: "拍一個綠色植物" },
+  { id: "window",  text: "拍窗外的風景" },
+  { id: "desk",    text: "拍你的桌面" },
+  { id: "red",     text: "拍一個紅色的東西" },
+  { id: "selfie",  text: "來張自拍" },
+  { id: "snack",   text: "拍今天的點心" },
+  { id: "street",  text: "拍路上看到的有趣東西" },
+  { id: "animal",  text: "拍一隻動物" },
+  { id: "light",   text: "拍一盞燈" },
+  { id: "book",    text: "拍你正在看的東西" },
+  { id: "hand",    text: "拍你的手比個手勢" },
+  { id: "dinner",  text: "拍今天的晚餐" },
+  { id: "circle",  text: "拍一個圓形的東西" },
+  { id: "old",     text: "拍一個有回憶的物品" },
+  { id: "shadow",  text: "拍一個影子" },
+  { id: "flower",  text: "拍一朵花" },
 ];
 
 export function todayKey(now = Date.now()) {
@@ -308,6 +311,7 @@ export function applySpend(room, cost) {
 export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
   const p = prizeInfo(prize);
   if (!p.def) throw new Error("沒有這個獎品");
+  p.first = !(room.collect || {})[p.id]; // 圖鑑第一次拿到
   const collect = { ...(room.collect || {}), [p.id]: ((room.collect || {})[p.id] || 0) + 1 };
   if (p.kind === "decor") {
     if (ownsDecor(room, p.id)) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, dup: true } };

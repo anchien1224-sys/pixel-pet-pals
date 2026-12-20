@@ -149,6 +149,8 @@ input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 /* 任務 */
 .mission { display: flex; align-items: center; gap: 12px; }
 .mission .icon { font-size: 28px; width: 44px; height: 44px; display: grid; place-items: center; background: var(--bg); box-shadow: 0 0 0 2px var(--line); }
+.mission .icon .ic { width: 32px; height: 32px; }
+.cam-mission .ic, .tag .ic, .chip .ic { width: 16px; height: 16px; vertical-align: -3px; }
 .mission .info { flex: 1; }
 .mission .info small { color: var(--yellow); font-size: 12px; }
 .mission .btn { margin: 0; padding: 8px 10px; font-size: 13px; }
@@ -287,9 +289,11 @@ input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 .bk-side canvas { background: var(--bg2); box-shadow: 0 0 0 2px var(--line); image-rendering: pixelated; }
 .bk-label { color: var(--muted); margin-top: 6px; }
 .bk-side b { font-size: 18px; }
-.bk-side .btn { padding: 6px; font-size: 12px; margin-top: 10px; }
-.bk-pad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding-top: 10px; }
-.bk-pad .btn { margin: 0; padding: 14px 0; font-size: 20px; touch-action: none; }
+.bk-side .ab { margin-top: 10px; height: 38px; }
+.bk-side .ab span { font-size: 13px; }
+.arcade-deck.bk-pad { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+.bk-pad .ab { height: 56px; }
+.bk-pad .ab .ic { width: 24px; height: 24px; }
 
 /* 投籃機 */
 .hp-wrap { flex: 1; display: grid; place-items: center; position: relative; min-height: 0; }
@@ -311,8 +315,8 @@ input:focus { box-shadow: 0 0 0 var(--px) var(--pink); }
 .gs-history .low::after { content: " ↑"; color: var(--blue); }
 .gs-history .high::after { content: " ↓"; color: var(--red); }
 .gs-history .hit { background: var(--yellow); color: var(--line); }
-.gs-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 300px; margin-top: auto; }
-.gs-pad .btn { margin: 0; font-size: 20px; padding: 12px 0; }
+.arcade-deck.gs-pad { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 300px; margin-top: auto; }
+.gs-pad .ab { height: 50px; }
 
 /* ---------- 像素圖示 ---------- */
 .ic { display: inline-block; width: 20px; height: 20px; background-size: 100% 100%; image-rendering: pixelated; vertical-align: -4px; flex-shrink: 0; }
@@ -384,9 +388,6 @@ h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
 .cw-pet canvas { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
 .cw-pet .bubble { position: static; transform: none; margin: 0; flex: 1; white-space: normal; text-align: left; }
 .cw-pet .bubble::after { display: none; }
-.cw-ctrl { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; }
-.cw-ctrl.gc-ctrl { grid-template-columns: 1fr; }
-.cw-ctrl .btn { margin: 0; padding: 16px 0; font-size: 18px; touch-action: none; }
 .gc-rate { margin: 0; }
 
 .prize-box { position: relative; overflow: hidden; }
@@ -409,10 +410,11 @@ h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
 /* 掃描線，像舊電視 */
 .arcade-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(0deg, #0000 0 2px, #00000018 2px 3px); }
-.arcade-deck { --pix: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+/* 像素階梯圓角（按鈕、控制台共用） */
+:root { --pix: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
     100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
-    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
-  display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 12px; align-items: center; padding: 12px;
+    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)); }
+.arcade-deck { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 12px; align-items: center; padding: 12px;
   background: repeating-conic-gradient(#2c2454 0 25%, #261f49 0 50%) 0 0 / 4px 4px;
   box-shadow: 0 0 0 3px var(--line), inset 0 3px 0 #4a3f7a, inset 0 -3px 0 #16122a; }
 .arcade-deck.one { grid-template-columns: 1fr; padding: 12px 18%; }

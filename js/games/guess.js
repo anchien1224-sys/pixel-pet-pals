@@ -23,9 +23,9 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
       <div class="gs-tries"></div>
       <div class="gs-input">_</div>
       <div class="gs-history"></div>
-      <div class="gs-pad">
-        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="btn" data-n="${n}">${n}</button>`).join("")}
-        <button class="btn" data-n="del">⌫</button><button class="btn" data-n="0">0</button><button class="btn primary" data-n="ok">猜！</button>
+      <div class="arcade-deck gs-pad">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="ab ab-blue" data-n="${n}"><span>${n}</span></button>`).join("")}
+        <button class="ab ab-yellow" data-n="del" aria-label="刪除"><span>刪</span></button><button class="ab ab-blue" data-n="0"><span>0</span></button><button class="ab ab-red" data-n="ok"><span>猜！</span></button>
       </div>
     </div>`;
   root.querySelector(".gs-pet").prepend(petCanvas);
@@ -72,7 +72,7 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
     render();
   }
 
-  root.querySelectorAll(".gs-pad .btn").forEach((b) => (b.onclick = () => {
+  root.querySelectorAll(".gs-pad .ab").forEach((b) => (b.onclick = () => {
     const k = b.dataset.n;
     if (over) return;
     if (k === "del") input = input.slice(0, -1);

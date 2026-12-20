@@ -27,6 +27,9 @@ function store(key, val) {
   try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch { return null; }
 }
 
+// 任務的像素圖示（沒有任務 = 一般餵食）
+const missionIcon = (id) => ic(id ? "m-" + id : "m-feed");
+
 // 像素風確認視窗（取代瀏覽器的 confirm）
 function ask(text, yes = "確定") {
   return new Promise((resolve) => {
@@ -61,7 +64,7 @@ async function boot() {
   const demo = state.backend.mode === "local";
   $("#demo-hint").classList.toggle("hidden", !demo);
   $("#demo-tools").classList.toggle("hidden", !demo);
-  $("#mode-text").textContent = demo ? "本機試玩模式（資料只存在這台裝置）" : "已連線 Firebase ✓";
+  $("#mode-text").innerHTML = demo ? "本機試玩模式（資料只存在這台裝置）" : `已連線 Firebase ${ic("check")}`;
   if (demo) { $("#btn-google").classList.add("hidden"); $("#btn-guest").textContent = "開始試玩"; $("#guest-hint").classList.add("hidden"); }
   if (/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) $("#inapp-warning").classList.remove("hidden");
 
@@ -184,7 +187,7 @@ function renderPet() {
 
   $("#btn-feed").classList.toggle("hidden", dead);
   $("#btn-revive").classList.toggle("hidden", !dead);
-  $("#btn-revive").textContent = `✨ 花 ${REVIVE_COST} 金幣復活（目前 ${r.coins}）`;
+  $("#btn-revive").innerHTML = `${ic("star")} 花 ${REVIVE_COST} 金幣復活（目前 ${r.coins}）`;
   $("#feed-hint").textContent = dead
     ? "超過 7 天沒人餵…集滿金幣就能讓牠復活"
     : `每張照片 +10 經驗值，完成每日任務再 +5 經驗值、+${MISSION_COINS} 金幣`;
@@ -213,9 +216,10 @@ function renderMembers() {
     li.append(avatar(uid, info.name));
     const name = document.createElement("span");
     name.textContent = info.name + (uid === state.user.uid ? "（我）" : "");
-    const posts = state.posts.filter((p) => p.uid === uid).length;
+    // 舊房間沒有 feeds 欄位，就用載入的照片數
+    const feeds = info.feeds ?? state.posts.filter((p) => p.uid === uid).length;
     const small = document.createElement("small");
-    small.textContent = `餵了 ${posts} 次`;
+    small.textContent = `餵了 ${feeds} 次`;
     li.append(name, small);
     list.append(li);
   });
@@ -241,7 +245,7 @@ function openCamera(missionId = "") {
   if (healthOf(state.room).id === "dead") return toast("寵物變成墓碑了，要先復活");
   state.pendingMission = missionId;
   const m = missionId && missionsFor(state.roomId, todayKey()).find((x) => x.id === missionId);
-  $("#cam-mission").textContent = m ? `任務：${m.icon} ${m.text}` : "一般餵食";
+  $("#cam-mission").innerHTML = `${missionIcon(m?.id)} ${m ? "任務：" + m.text : "一般餵食"}`;
   const d = new Date();
   $("#cam-date").textContent = `'${String(d.getFullYear()).slice(2)} ${d.getMonth() + 1} ${d.getDate()}`;
   cam.open = true;
@@ -350,11 +354,11 @@ async function onPhotoChosen(file) {
 function renderMissionChips() {
   const box = $("#feed-missions");
   box.innerHTML = "";
-  const opts = [{ id: "", icon: "🍽️", text: "一般餵食" }, ...missionsFor(state.roomId, todayKey())];
+  const opts = [{ id: "", text: "一般餵食" }, ...missionsFor(state.roomId, todayKey())];
   opts.forEach((m) => {
     const b = document.createElement("button");
     b.className = "chip" + (m.id === state.pendingMission ? " sel" : "");
-    b.textContent = `${m.icon} ${m.text}`;
+    b.innerHTML = `${missionIcon(m.id)} ${m.text}`;
     if (m.id && state.missionDone.includes(m.id)) { b.disabled = true; b.title = "今天已完成"; }
     b.onclick = () => { state.pendingMission = m.id; renderMissionChips(); };
     box.append(b);
@@ -402,7 +406,7 @@ function playEat(text, result) {
 
 function showLevelUp(result) {
   drawSprite($("#lv-canvas"), result.stage.id, { species: state.room.species });
-  $("#lv-title").textContent = result.evolved ? "✨ 進化了！✨" : "⬆ 升級了！";
+  $("#lv-title").innerHTML = result.evolved ? `${ic("star")} 進化了！ ${ic("star")}` : `${ic("up")} 升級了！`;
   $("#lv-text").textContent = result.evolved
     ? `${state.room.petName} 長成「${result.stage.name}」了！（Lv.${result.level}）`
     : `${state.room.petName} 升到 Lv.${result.level} 了！`;
@@ -479,7 +483,7 @@ function buildPost(p) {
   el.querySelector(".post-meta b").textContent = p.name;
   if (mission) {
     const tag = document.createElement("span");
-    tag.className = "tag"; tag.textContent = `${mission.icon} ${mission.text}`;
+    tag.className = "tag"; tag.innerHTML = `${missionIcon(mission.id)} ${mission.text}`;
     el.querySelector(".post-meta").append(tag);
   }
   const cap = el.querySelector(".post-cap");
@@ -557,11 +561,11 @@ function renderMissions() {
     if (!done) left++;
     const el = document.createElement("div");
     el.className = "panel mission" + (done ? " done" : "");
-    el.innerHTML = `<div class="icon">${m.icon}</div>
+    el.innerHTML = `<div class="icon">${missionIcon(m.id)}</div>
       <div class="info"><b></b><br><small>+${MISSION_COINS} ${COIN}　+5 XP</small></div>`;
     el.querySelector("b").textContent = m.text;
     if (done) {
-      const c = document.createElement("span"); c.className = "check"; c.textContent = "✔ 完成"; el.append(c);
+      const c = document.createElement("span"); c.className = "check"; c.innerHTML = `${ic("check")} 完成`; el.append(c);
     } else {
       const b = document.createElement("button"); b.className = "btn primary"; b.textContent = "去拍照";
       b.onclick = () => openCamera(m.id);
@@ -1128,7 +1132,7 @@ function openGame(id) {
   $("#game-overlay").classList.add("open");
   const body = $("#game-body");
   body.innerHTML = "";
-  body.classList.toggle("arcade-bg", !!mod.info.machine);
+  body.classList.add("arcade-bg"); // 每個遊戲都用同一套街機背景
   if (mod.info.machine) {
     renderMachineCoins();
     gameRun = mod.start(body, {
@@ -1213,7 +1217,7 @@ async function grantPrize(prize) {
     cv.style.width = w * k + "px"; cv.style.height = h * k + "px";
     thumb.append(cv);
   }
-  const first = (state.room.collect?.[p.id] || 0) <= 1;
+  const first = !!res.first;
   $("#prize-note").textContent = p.dup ? `已經有這個${p.def.kind === "wall" ? "壁紙" : "地板"}了，換成 ${p.refund} 金幣！`
     : p.full ? `家具滿了放不下，換成 ${p.refund} 金幣！`
     : p.kind === "decor" ? `到商店「壁紙地板」就可以換上！${first ? "（圖鑑新增！）" : ""}`
@@ -1235,6 +1239,7 @@ function closePrize(goRoom) {
 }
 
 function closeGame() {
+  if ($("#modal-prize").classList.contains("open")) closePrize(false);
   gameRun?.destroy();
   gameRun = null;
   $("#game-overlay").classList.remove("open");

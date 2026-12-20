@@ -182,7 +182,7 @@ export const DEAD_AFTER_H = 168;  // 幾小時沒餵會變墓碑
 
 - **升級所需經驗值**：改 `xpToNext()`
 - **進化等級**：改 `STAGES`
-- **任務題目**：在 `MISSION_POOL` 裡加減
+- **任務題目**：在 `MISSION_POOL` 裡加減。新任務記得在 `js/icons.js` 畫一個 `m-任務id` 的圖示（沒畫的話會是空白）
 
 寵物造型在 `js/sprites.js`，每個字母代表一種顏色，直接改字元畫就能換造型。
 
