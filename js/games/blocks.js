@@ -39,9 +39,8 @@ export function start(root, { onScore, onEnd }) {
     <div class="arcade-deck bk-pad">
       <button class="ab ab-blue rb rb-left" data-k="left" aria-label="左"><span>◀</span></button>
       <button class="ab ab-blue rb rb-right" data-k="right" aria-label="右"><span>▶</span></button>
-      <button class="ab ab-red rb rb-sm rb-drop" data-k="drop" aria-label="直接落下"><span><i class="ic ic-drop"></i></span></button>
       <button class="ab ab-yellow rb rb-rot" data-k="rot" aria-label="旋轉"><span><i class="ic ic-rot"></i></span></button>
-      <button class="ab ab-blue rb rb-down" data-k="down" aria-label="下"><span>▼</span></button>
+      <button class="ab ab-blue rb rb-down" data-k="down" aria-label="往下（點兩下直接到底）"><span>▼</span></button>
     </div>`;
   const board = root.querySelector(".bk-board"), ctx = board.getContext("2d");
   const nextCv = root.querySelector(".bk-next"), nctx = nextCv.getContext("2d");
@@ -182,11 +181,17 @@ export function start(root, { onScore, onEnd }) {
   // ----- 操作 -----
   const act = { left: () => move(-1), right: () => move(1), rot: turn, down: soft, drop: hard };
   const doAct = (k) => { if (!over && !paused) act[k](); };
-  let repeat = null;
+  let repeat = null, lastDownTap = 0;
   root.querySelectorAll(".bk-pad .ab").forEach((b) => {
     const k = b.dataset.k;
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      // ▼ 點兩下 = 直接到底；點一下或按住 = 加速往下
+      if (k === "down") {
+        const now = Date.now();
+        if (now - lastDownTap < 300) { lastDownTap = 0; clearInterval(repeat); doAct("drop"); return; }
+        lastDownTap = now;
+      }
       doAct(k);
       if (k === "left" || k === "right" || k === "down") {
         clearInterval(repeat);
