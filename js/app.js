@@ -11,7 +11,8 @@ import {
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
 import { WALLS, FLOORS, DECOR, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
 import { WEAR, WEAR_BY_ID, SLOTS, drawWear } from "./wear.js";
-import { startSky, skyPhase } from "./sky.js";
+import { startSky, skyPhase, skySeason } from "./sky.js";
+import { holidayToday } from "./holiday.js";
 import { sfx, music, unlockAudio, soundSettings } from "./sfx.js";
 import { GAMES, GAME_DAILY_CAP, CLAW_PRIZES, GACHA_PRIZES, RARITY, prizeInfo, applySpend } from "./game.js";
 import * as blocksGame from "./games/blocks.js";
@@ -76,7 +77,8 @@ async function boot() {
   if (joinCode) $("#setup-code").value = joinCode.toUpperCase();
 
   drawSprite($("#login-pet"), "egg");
-  startSky($("#win-cv"));
+  startSky($("#win-cv"), { extra: () => (state.room ? holidayToday(state.room)?.sky : null) });
+  setInterval(holidayFx, 650);
   // 載入畫面的百分比跟著進度條跑
   setInterval(() => {
     const fill = $("#load-fill");
@@ -231,8 +233,11 @@ function renderPet() {
   const stage = stageOf(r.level);
   const dead = health.id === "dead", weak = health.id === "weak";
   const cv = $("#pet-canvas");
-  drawSprite(cv, dead ? "dead" : stage.id, { weak, closed: pet.mode === "sleep", species: r.species, wear: r.wear });
-  cv.classList.toggle("bob", !dead && !weak && !cv.classList.contains("eat") && !cv.classList.contains("walk") && pet.mode !== "sleep");
+  const hol = holidayToday(r);
+  const wear = hol?.hat && !r.wear?.head ? { ...r.wear, head: hol.hat } : r.wear; // 節日沒戴帽子就自動戴上節日帽
+  drawSprite(cv, dead ? "dead" : stage.id, { weak, closed: pet.mode === "sleep", species: r.species, wear });
+  cv.classList.toggle("bob", !dead && !weak && !pet.anim && !cv.classList.contains("eat") && !cv.classList.contains("walk") && pet.mode !== "sleep");
+  renderHoliday(hol);
   cv.classList.toggle("weak", weak);
 
   const need = xpToNext(r.level);
@@ -1315,8 +1320,10 @@ const pet = { ...HOME, mode: "idle", seatId: null, until: 0, timer: null, zzz: n
 
 function petReset() {
   clearTimeout(pet.timer); clearInterval(pet.zzz); clearTimeout(pet.arrive);
-  Object.assign(pet, { ...HOME, mode: "idle", seatId: null, until: 0, talking: false });
+  clearTimeout(pet.animEnd);
+  Object.assign(pet, { ...HOME, mode: "idle", seatId: null, until: 0, talking: false, anim: null });
   petPlace(0);
+  petSchedule();
 }
 
 function petCanAct() {
@@ -1480,9 +1487,179 @@ function petTick() {
   if (beds.length && (night ? r < 0.7 : r < 0.15)) return petUse(pick(beds), (night ? 90 : 30) * 1000 + Math.random() * 30000);
   if (seats.length && r < 0.4) return petUse(pick(seats), 20000 + Math.random() * 20000);
   petStandUp(false);
-  if (r < 0.8) { petWalkTo(12 + Math.random() * 76, 84 + Math.random() * 12); return; }
+  const egg = stageOf(state.room.level).id === "egg";
+  if (r < 0.55 || egg && r < 0.8) { petWalkTo(12 + Math.random() * 76, 84 + Math.random() * 12); return; }
+  if (!egg && r < 0.88) return petQuirk();
   renderPet();
-  if (stageOf(state.room.level).id !== "egg") petSay(pick(speciesOf(state.room.species).voice));
+  if (!egg) petSay(petLine());
+}
+
+// 寵物平常說的話（節日會多說節日的話）
+function petLine() {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const hol = holidayToday(state.room);
+  if (hol && Math.random() < 0.6) return hol.id === "birthday" && Math.random() < 0.4 ? `我 ${hol.age} 歲了！` : pick(hol.say);
+  return pick(speciesOf(state.room.species).voice);
+}
+
+// ---------------- 寵物小動作 ----------------
+function petAnim(cls, ms) {
+  const cv = $("#pet-canvas");
+  pet.anim = cls;
+  cv.classList.remove("bob", "q-hop", "q-stretch", "q-yawn", "q-sneeze", "q-look", "q-spin");
+  void cv.offsetWidth;
+  cv.classList.add(cls);
+  clearTimeout(pet.animEnd);
+  pet.animEnd = setTimeout(() => { cv.classList.remove(cls); pet.anim = null; if (state.room) renderPet(); }, ms);
+}
+
+// 走到某個位置後再做事
+function petGoThen(x, y, then) {
+  const ms = petWalkTo(Math.max(10, Math.min(90, x)), Math.max(82, Math.min(96, y)));
+  clearTimeout(pet.arrive);
+  pet.arrive = setTimeout(() => { if (state.room && pet.mode === "idle") then(); }, ms + 150);
+}
+
+// 家具旁邊會說的話
+const FURNI_LINES = {
+  fishbowl: ["魚魚～", "金魚在吐泡泡！"], tv: ["在演什麼？", "好看！"], radio: ["♪～♪～", "這首歌我會唱！"],
+  fridge: ["肚子餓了…", "有布丁嗎？"], bookshelf: ["看書中…", "這本好看！"], desk: ["要寫功課…", "畫畫中～"],
+  mirror: ["鏡子裡的是誰？", "今天也很可愛！"], blackboard: ["Hi～", "今天學什麼？"], xmastree: ["好多禮物！", "閃閃發亮～"],
+  arcade: ["玩一下！", "破紀錄了！"], plant: ["長大了一點！", "要澆水嗎？"], cactus: ["刺刺的！", "不要碰～"],
+  painting: ["好漂亮的畫", "我也想去那裡"], clock: ["幾點了？", "滴答滴答"], lamp: ["亮亮的～"], lights: ["閃閃～"],
+  snowman: ["雪人朋友！"], pumpkin: ["南瓜燈！"], minigacha: ["再轉一次！"], "trophy-gold": ["冠軍是我！"],
+};
+
+function petQuirk() {
+  const room = state.room, pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const hour = new Date().getHours(), sleepy = hour >= 21 || hour < 8;
+  const scene = $("#room-scene");
+  const visits = furnitureOf(room).filter((f) => f.placed && FURNI_LINES[f.type]);
+  const opts = [
+    () => { petAnim("q-hop", 1400); petSay(pick(["嘿咻！", "跳跳！", "好開心～"])); sfx("pop"); },
+    () => { petAnim("q-stretch", 1600); petSay("伸懶腰～"); },
+    () => { petAnim("q-yawn", 1800); petSay(sleepy ? "呼啊～好睏…" : "呼啊～"); },
+    () => { petAnim("q-sneeze", 700); petSay("哈啾！"); },
+    () => { petAnim("q-spin", 800); petSay(pick(["轉圈圈～", "你看我！"])); },
+    // 看窗外
+    () => {
+      const wx = ((24 + 36) / scene.clientWidth) * 100;
+      petGoThen(wx + 4, 84, () => {
+        pet.face = -1; petPlace(0);
+        petAnim("q-look", 2400);
+        const ex = holidayToday(room)?.sky, phase = skyPhase(), season = skySeason();
+        petSay(ex === "fireworks" && phase === "night" ? "煙火！好漂亮！" : ex === "bigmoon" && phase !== "day" ? "月亮好圓喔！"
+          : phase === "night" ? "星星好漂亮～" : season === "winter" ? "下雪了耶！" : season === "spring" ? "櫻花飄飄～"
+          : season === "autumn" ? "葉子掉下來了" : phase === "dusk" ? "夕陽好美…" : "天氣真好～", 2600);
+      });
+    },
+    // 追蝴蝶（白天、不是冬天）
+    () => {
+      if (skyPhase() === "night" || skySeason() === "winter") return petAnim("q-hop", 1400);
+      chaseButterfly();
+    },
+  ];
+  // 去找房間裡的家具
+  if (visits.length) for (let i = 0; i < 2; i++) opts.push(() => {
+    const f = pick(visits), wall = FURNI_BY_ID[f.type].layer === "wall";
+    const side = f.x > 50 ? -1 : 1;
+    petGoThen(wall ? f.x : f.x + side * 12, wall ? 86 : f.y + 1, () => {
+      pet.face = wall ? pet.face : -side; petPlace(0);
+      if (f.type === "radio" || f.type === "tv") { petAnim("q-hop", 1400); musicNotes(); }
+      else petAnim(wall ? "q-look" : "q-hop", wall ? 2400 : 1400);
+      petSay(pick(FURNI_LINES[f.type]), 2600);
+    });
+  });
+  pick(opts)();
+}
+
+function musicNotes() {
+  const fx = $("#fx-layer");
+  for (let i = 0; i < 3; i++) setTimeout(() => {
+    const n = document.createElement("div");
+    n.className = "note-fx"; n.innerHTML = ic("note");
+    n.style.left = pet.x + (i - 1) * 6 + "%"; n.style.top = pet.y - 40 + "%";
+    fx.append(n); setTimeout(() => n.remove(), 1900);
+  }, i * 350);
+}
+
+function butterflyCanvas(colors = ["#ff8fb1", "#ffd84d"]) {
+  const cv = document.createElement("canvas");
+  cv.width = 7; cv.height = 5;
+  const c = cv.getContext("2d");
+  const rows = ["AA.K.AA", "ABAKABA", ".AAKAA.", "AA.K.AA", "A..K..A"];
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === ".") return; c.fillStyle = ch === "K" ? "#1a1423" : ch === "A" ? colors[0] : colors[1]; c.fillRect(x, y, 1, 1); }));
+  return cv;
+}
+
+function chaseButterfly() {
+  const fx = $("#fx-layer");
+  const b = document.createElement("div");
+  b.className = "butterfly";
+  b.append(butterflyCanvas([["#ff8fb1", "#ffd84d"], ["#6fc3ff", "#fff6e6"], ["#ffd84d", "#ff9a3c"]][Math.floor(Math.random() * 3)]));
+  const fromLeft = Math.random() < 0.5;
+  b.style.left = (fromLeft ? -8 : 104) + "%"; b.style.top = 30 + Math.random() * 20 + "%";
+  fx.append(b);
+  const midX = 25 + Math.random() * 50;
+  requestAnimationFrame(() => requestAnimationFrame(() => { b.style.left = midX + "%"; b.style.top = 45 + Math.random() * 15 + "%"; }));
+  petSay("蝴蝶！", 1500);
+  setTimeout(() => petGoThen(midX, 88, () => { petAnim("q-hop", 1400); petSay(pick2(["抓不到～", "飛走了！", "等等我！"]), 2000); }), 700);
+  setTimeout(() => { b.style.left = (fromLeft ? 108 : -10) + "%"; b.style.top = "10%"; }, 4300);
+  setTimeout(() => b.remove(), 8500);
+}
+const pick2 = (a) => a[Math.floor(Math.random() * a.length)];
+
+// ---------------- 節日彩蛋 ----------------
+let holidayShown = null;
+function renderHoliday(hol) {
+  const deco = $("#holiday-deco");
+  const key = hol ? hol.id + (hol.age || "") : "";
+  if (holidayShown === key) return;
+  holidayShown = key;
+  deco.classList.toggle("hidden", !hol);
+  if (!hol) return;
+  const flags = $("#hd-flags");
+  flags.innerHTML = "";
+  for (let i = 0; i < 14; i++) { const f = document.createElement("i"); f.style.background = hol.flags[i % hol.flags.length]; flags.append(f); }
+  $("#hd-banner").textContent = hol.id === "birthday" ? `${state.room.petName} ${hol.age} 歲生日快樂` : hol.banner;
+  // 每天第一次看到打個招呼
+  const k = "pp_hol_" + state.roomId;
+  if (store(k) !== todayKey() + key) {
+    store(k, todayKey() + key);
+    setTimeout(() => { toast(hol.id === "birthday" ? `今天是 ${state.room.petName} 的 ${hol.age} 歲生日！` : `今天是${hol.name}！${hol.banner}！`); sfx("prize"); }, 1200);
+  }
+}
+
+// 節日的飄落效果：彩帶、愛心、雪花、蝙蝠
+let batImg = null;
+function holidayFx() {
+  if (!state.room || document.hidden || !$("#view-pet").classList.contains("active")) return;
+  const hol = holidayToday(state.room);
+  if (!hol?.fx || Math.random() < 0.35) return;
+  const fx = $("#fx-layer"), e = document.createElement("div");
+  e.className = "hfx";
+  e.style.left = Math.random() * 96 + "%";
+  e.style.setProperty("--dx", (Math.random() * 40 - 20) + "px");
+  e.style.setProperty("--rot", (Math.random() * 360) + "deg");
+  let dur = 3 + Math.random() * 2;
+  if (hol.fx === "hearts") { e.classList.add("up"); e.innerHTML = ic("heart"); }
+  else if (hol.fx === "bats") {
+    e.classList.add("up");
+    if (!batImg) {
+      batImg = document.createElement("canvas"); batImg.width = 7; batImg.height = 4;
+      const c = batImg.getContext("2d"); c.fillStyle = "#1a1423";
+      ["K.....K", "KK.K.KK", ".KKKKK.", "...K..."].forEach((r, y) => [...r].forEach((ch, x) => ch === "K" && c.fillRect(x, y, 1, 1)));
+    }
+    const cv = document.createElement("canvas"); cv.width = 7; cv.height = 4; cv.getContext("2d").drawImage(batImg, 0, 0);
+    e.append(cv); e.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+  } else {
+    e.classList.add("sq");
+    e.style.background = hol.fx === "snow" ? "#fff6e6" : hol.flags[Math.floor(Math.random() * hol.flags.length)];
+    if (hol.fx === "snow") dur += 2;
+  }
+  e.style.animationDuration = dur + "s";
+  fx.append(e);
+  setTimeout(() => e.remove(), dur * 1000 + 100);
 }
 
 function onPetTap() {
@@ -1496,7 +1673,7 @@ function onPetTap() {
   setTimeout(() => cv.classList.remove("eat"), 600);
   const voice = speciesOf(state.room.species).voice;
   if (stageOf(state.room.level).id === "egg") petSay("（蛋晃了一下）");
-  else petSay(h === "weak" ? "好餓…" : voice[Math.floor(Math.random() * voice.length)]);
+  else petSay(h === "weak" ? "好餓…" : Math.random() < 0.5 ? petLine() : voice[Math.floor(Math.random() * voice.length)]);
 }
 
 // ---------------- 小遊戲 ----------------

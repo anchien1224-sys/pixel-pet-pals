@@ -221,6 +221,37 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 @keyframes shiver { 50% { transform: translateX(2px); } }
 #pet-canvas.eat { animation: eat .25s steps(2) 4; }
 @keyframes eat { 50% { transform: translateY(-14px) scale(1.06, .94); } }
+/* 寵物小動作 */
+#pet-canvas { transform-origin: 50% 100%; }
+#pet-canvas.q-hop { animation: qhop .45s steps(3) 3; }
+#pet-canvas.q-stretch { animation: qstretch 1.6s steps(4); }
+#pet-canvas.q-yawn { animation: qyawn 1.8s steps(4); }
+#pet-canvas.q-sneeze { animation: qsneeze .35s steps(2) 2; }
+#pet-canvas.q-look { animation: qlook 2.4s steps(2); }
+#pet-canvas.q-spin { animation: qspin .8s steps(4); }
+@keyframes qhop { 50% { transform: translateY(-20px); } }
+@keyframes qstretch { 30%, 70% { transform: scale(1.18, .84); } }
+@keyframes qyawn { 30%, 70% { transform: scale(.94, 1.1); } }
+@keyframes qsneeze { 50% { transform: translateX(4px) rotate(-8deg); } }
+@keyframes qlook { 15%, 85% { transform: rotate(-7deg) translateY(-3px); } }
+@keyframes qspin { 25% { transform: scaleX(.4); } 50% { transform: scaleX(-1); } 75% { transform: scaleX(-.4); } }
+.note-fx { position: absolute; color: #6fc3ff; font-size: 18px; text-shadow: 2px 2px 0 var(--line); animation: floatup 1.8s ease-out forwards; pointer-events: none; }
+.butterfly { position: absolute; z-index: 150; width: 21px; height: 15px; pointer-events: none; image-rendering: pixelated; transition: left 4s linear, top 4s ease-in-out; }
+.butterfly canvas { width: 100%; height: 100%; animation: flap .25s steps(2) infinite; image-rendering: pixelated; }
+@keyframes flap { 50% { transform: scaleX(.45); } }
+
+/* 節日彩蛋 */
+.holiday { position: absolute; left: 0; right: 0; top: 0; z-index: 1; pointer-events: none; }
+.hd-flags { display: flex; justify-content: space-around; height: 16px; border-top: 3px solid var(--line); }
+.hd-flags i { width: 14px; height: 14px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.hd-banner { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); background: var(--line); color: var(--yellow); padding: 4px 10px; font-size: 13px; white-space: nowrap; box-shadow: 0 0 0 2px var(--pink-d); }
+.hfx { position: absolute; top: -12px; pointer-events: none; animation: hfall linear forwards; }
+.hfx.sq { width: 5px; height: 5px; }
+.hfx.up { top: auto; bottom: -10px; animation-name: hrise; }
+.hfx .ic { width: 16px; height: 16px; }
+.hfx canvas { width: 21px; height: 12px; image-rendering: pixelated; animation: flap .3s steps(2) infinite; }
+@keyframes hfall { to { transform: translate(var(--dx, 0), 280px) rotate(var(--rot, 0deg)); } }
+@keyframes hrise { 0% { opacity: 1; } to { transform: translate(var(--dx, 0), -280px); opacity: .2; } }
 .pet-wrap .bubble { left: 40%; }
 
 .furni-layer { position: absolute; inset: 0; }

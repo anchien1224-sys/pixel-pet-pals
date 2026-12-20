@@ -34,27 +34,43 @@ const HILL_NIGHT = { winter: "#8a93b0", spring: "#2f5a3a", summer: "#244a2c", au
 const FALL = { winter: ["#ffffff", "#e8eef8"], spring: ["#ffc4d6", "#ff8fb1"], autumn: ["#e8935f", "#c8643b", "#ffd84d"] };
 
 // 每個窗戶一組：落下的雪 / 花瓣 / 葉子、雲、星星
-export function startSky(canvas, { now = () => new Date() } = {}) {
+export function startSky(canvas, { now = () => new Date(), extra = () => null } = {}) {
   const ctx = canvas.getContext("2d");
   canvas.width = W; canvas.height = H;
   let t = 0, timer = 0;
   const flakes = Array.from({ length: 9 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: 0.25 + Math.random() * 0.35, c: Math.random() }));
   const stars = Array.from({ length: 10 }, () => ({ x: Math.floor(Math.random() * W), y: Math.floor(Math.random() * 11), p: Math.random() * 6 }));
   const clouds = [{ x: 3, y: 4, w: 6 }, { x: 15, y: 7, w: 5 }];
+  let sparks = []; // 煙火
 
   const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(Math.floor(x), Math.floor(y), 1, 1); };
   const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 
   function draw() {
-    const d = now(), phase = skyPhase(d), season = skySeason(d);
+    const d = now(), phase = skyPhase(d), season = skySeason(d), ex = extra();
     const sky = SKY[phase];
     rect(0, 0, W, 7, sky[0]); rect(0, 7, W, 6, sky[1]); rect(0, 13, W, H - 13, sky[2]);
 
     if (phase === "night") {
       stars.forEach((s) => { if ((t + s.p) % 6 > 1) px(s.x, s.y, (t + s.p) % 6 > 4 ? "#ffffff" : "#c9c4e8"); });
-      // 月亮
-      rect(17, 2, 3, 4, "#fff3a8"); rect(16, 3, 1, 2, "#fff3a8"); rect(20, 3, 1, 2, "#fff3a8");
-      rect(18, 2, 2, 2, "#141a40"); px(20, 3, "#141a40");
+      if (ex === "bigmoon") {
+        // 中秋的大圓月
+        const M = "#fff3a8";
+        rect(16, 1, 4, 1, M); rect(15, 2, 6, 5, M); rect(14, 3, 8, 3, M); rect(16, 7, 4, 1, M);
+        px(17, 3, "#f0d880"); px(19, 5, "#f0d880"); px(18, 4, "#f0d880");
+      } else {
+        // 月牙
+        rect(17, 2, 3, 4, "#fff3a8"); rect(16, 3, 1, 2, "#fff3a8"); rect(20, 3, 1, 2, "#fff3a8");
+        rect(18, 2, 2, 2, "#141a40"); px(20, 3, "#141a40");
+      }
+      if (ex === "fireworks") {
+        if (Math.random() < 0.12) {
+          const cx = 3 + Math.random() * 18, cy = 2 + Math.random() * 6, c = ["#ff5d73", "#ffd84d", "#6fc3ff", "#7cdc8c", "#ff8fb1"][Math.floor(Math.random() * 5)];
+          for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; sparks.push({ x: cx, y: cy, vx: Math.cos(a) * 0.55, vy: Math.sin(a) * 0.55, life: 7, c }); }
+        }
+        sparks = sparks.filter((k) => k.life-- > 0);
+        sparks.forEach((k) => { k.x += k.vx; k.y += k.vy; k.vy += 0.04; px(k.x, k.y, k.life > 2 ? k.c : "#fff6e6"); });
+      }
     } else {
       // 太陽：白天在高處，清晨 / 黃昏在低處
       const sy = phase === "day" ? 2 : 10, sx = phase === "dawn" ? 4 : 16;
