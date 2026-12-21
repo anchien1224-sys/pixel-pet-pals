@@ -80,6 +80,11 @@ const SFX = {
   score: (t) => { tone(t, N(84), 0.06, { vol: 0.3 }); tone(t + 0.06, N(91), 0.14, { vol: 0.3 }); },
   grab: (t) => { tone(t, 180, 0.12, { vol: 0.35, to: 120 }); noise(t + 0.1, 0.05, 0.2); },
   whirr: (t) => { for (let i = 0; i < 6; i++) tone(t + i * 0.09, 320 + (i % 2) * 60, 0.07, { vol: 0.18 }); },
+  // 麻糬跳跳
+  bounce: (t) => tone(t, 330, 0.07, { vol: 0.16, to: 560 }),
+  spring: (t) => tone(t, 300, 0.22, { vol: 0.3, to: 1000 }),
+  crack: (t) => { noise(t, 0.09, 0.35); tone(t, 180, 0.08, { vol: 0.2, to: 90 }); },
+  fall: (t) => tone(t, 620, 0.55, { type: "triangle", vol: 0.35, to: 110 }),
   pop: (t) => { tone(t, 600, 0.06, { vol: 0.35, to: 1400 }); noise(t + 0.02, 0.05, 0.2); },
   hatch: (t) => { noise(t, 0.08, 0.3); noise(t + 0.18, 0.08, 0.3); seq(t + 0.36, [72, 76, 79, 84], 0.08, { vol: 0.35 }); },
 };

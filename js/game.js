@@ -293,6 +293,7 @@ export const GAME_DAILY_CAP = 50; // 每人每天從小遊戲最多賺幾金幣
 export const GAMES = {
   blocks: { name: "方塊堆堆樂", better: "high", unit: "分" },
   hoops:  { name: "投籃機",     better: "high", unit: "分" },
+  jump:   { name: "麻糬跳跳",   better: "high", unit: "公尺" },
   guess:  { name: "猜數字",     better: "low",  unit: "次猜中" },
 };
 
@@ -411,7 +412,7 @@ export const ACHIEVEMENTS = [
   { id: "prize10",  name: "扭蛋迷",   desc: "夾到或轉到 10 個獎品", icon: "gacha",   goal: 10,  coins: 30, val: (r) => sum(r.collect) },
   { id: "super1",   name: "超級幸運", desc: "轉到超稀有",          icon: "star",     goal: 1,   coins: 50, val: (r) => Object.keys(r.collect || {}).filter((id) => SUPER_IDS.has(id)).length },
   { id: "play20",   name: "遊戲咖",   desc: "小遊戲玩 20 次",      icon: "gamepad",  goal: 20,  coins: 20, val: (r) => sum(r.plays) },
-  { id: "records",  name: "全能選手", desc: "3 個小遊戲都有紀錄",  icon: "trophy",   goal: 3,   coins: 30, val: (r) => Object.keys(GAMES).filter((g) => r.games?.[g]).length },
+  { id: "records",  name: "全能選手", desc: `${Object.keys(GAMES).length} 個小遊戲都有紀錄`, icon: "trophy", goal: Object.keys(GAMES).length,   coins: 30, val: (r) => Object.keys(GAMES).filter((g) => r.games?.[g]).length },
   { id: "streak7",  name: "全勤獎",   desc: "有人連續簽到 7 天",   icon: "check",    goal: 7,   coins: 30, val: (r) => Math.max(0, ...Object.values(r.checkin || {}).map((c) => c.best || c.streak || 0)) },
   { id: "days30",   name: "滿月",     desc: "一起養 30 天",        icon: "clock",    goal: 30,  coins: 30, val: (r, now) => Math.floor((now - (r.createdAt || now)) / DAY) },
   { id: "days100",  name: "百日紀念", desc: "一起養 100 天",       icon: "heart",    goal: 100, coins: 80, val: (r, now) => Math.floor((now - (r.createdAt || now)) / DAY) },
