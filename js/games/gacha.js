@@ -103,7 +103,8 @@ export function start(root, ctx) {
       if (angle === targetAngle) {
         if (turns >= TURNS) {
           state = "drop";
-          cap = { x: GX + (Math.random() - 0.5) * 10, y: GY + GR - 4, vy: 0, bounce: 0, c: COLORS[Math.floor(Math.random() * COLORS.length)] };
+          // 扭蛋在機器裡面滾下來（看不到），從出口上緣掉進來
+          cap = { x: TRAY.x + TRAY.w / 2 - 6 + Math.random() * 4, y: TRAY.y - 10, vy: 60, bounce: 0, c: COLORS[Math.floor(Math.random() * COLORS.length)] };
           if (CAP[prize.rarity]) cap.c = CAP[prize.rarity];
         }
         setButton();
@@ -205,12 +206,15 @@ export function start(root, ctx) {
     if (state === "ready" && blink) P.text("OPEN!", GX, TRAY.y - 9, "#fff6e6", { align: "center", shadow: K });
     // 出口裡的扭蛋
     if (cap) {
-      if (prize?.rarity === "super" && state !== "open") {
+      if (prize?.rarity === "super" && state === "ready") {
         const r = 12 + (Math.floor(t * 6) % 2) * 2;
         for (let i = 0; i < 16; i++) { const q = (i / 16) * Math.PI * 2; P.rect(cap.x + Math.cos(q) * r, cap.y + Math.sin(q) * r, 1, 1, "#ffd84d"); }
       }
       const shakeX = state === "ready" ? (Math.floor(t * 12) % 2 ? 1 : -1) * (Math.floor(t * 1.5) % 2) : 0;
+      // 掉下來的時候只畫在出口裡面，不會蓋到機器的招牌和旋鈕
+      if (state === "drop") { P.g.save(); P.g.beginPath(); P.g.rect(TRAY.x, TRAY.y, TRAY.w, TRAY.h); P.g.clip(); }
       if (state !== "open" || openT < 0.6) capsule(cap.x + shakeX, cap.y, 8, cap.c, "#fff6e6", state === "open" ? Math.round(Math.min(1, openT * 3) * 10) : 0);
+      if (state === "drop") P.g.restore();
     }
     P.rect(TRAY.x - 2, TRAY.y - 2, TRAY.w + 4, 3, K);
     // 打開的光芒：8 個方向的像素虛線
