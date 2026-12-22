@@ -116,7 +116,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .badge { position: absolute; top: 4px; right: 26%; background: var(--red); color: #fff; font-style: normal; font-size: 10px; padding: 1px 5px; }
 
 /* 寵物房間 */
-.room-box { position: relative; }
+.room-box { position: relative; isolation: isolate; } /* 擺放鈕、箭頭只在房間裡疊，不會蓋到視窗上 */
 .room-view { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .room-view::-webkit-scrollbar { display: none; }
 .room-world { position: relative; width: 200%; height: 260px; overflow: hidden; background: #352a5b; isolation: isolate; }
