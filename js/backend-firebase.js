@@ -86,11 +86,15 @@ export class FirebaseBackend {
       const room = snap.data();
       if (room.members.includes(this.user.uid)) return;
       if (room.members.length >= MAX_MEMBERS) throw new Error(`房間已經滿了（最多 ${MAX_MEMBERS} 人）`);
+      // 以前待過這個房間的話，餵食次數接著算
+      const feeds = room.memberInfo?.[this.user.uid]?.feeds;
       tx.update(ref, {
         members: arrayUnion(this.user.uid),
-        [`memberInfo.${this.user.uid}`]: { name: myName, joinedAt: Date.now() },
+        [`memberInfo.${this.user.uid}`]: { name: myName, joinedAt: Date.now(), ...(feeds ? { feeds } : {}) },
       });
     });
+    // 手機裡可能還存著「我已離開」的舊房間資料，先更新成最新的，不然一進房間就會被當成不是成員
+    await getDoc(ref);
     await this.saveProfile({ roomId: code, name: myName });
     return code;
   }
@@ -100,19 +104,14 @@ export class FirebaseBackend {
     await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.guest`]: guest });
   }
 
-  // 把別的成員移出房間（例如重複加入的帳號）
+  // 把成員移出房間（例如重複加入的帳號）。名字、頭像這些都清掉，只留下 feeds（餵了幾次），加回來時接著算
   async removeMember(roomId, uid) {
-    await updateDoc(doc(this.db, "rooms", roomId), {
-      members: arrayRemove(uid),
-      [`memberInfo.${uid}`]: deleteField(),
-    });
+    const gone = Object.fromEntries(["name", "joinedAt", "guest", "avatar"].map((k) => [`memberInfo.${uid}.${k}`, deleteField()]));
+    await updateDoc(doc(this.db, "rooms", roomId), { members: arrayRemove(uid), ...gone });
   }
 
   async leaveRoom(roomId) {
-    await updateDoc(doc(this.db, "rooms", roomId), {
-      members: arrayRemove(this.user.uid),
-      [`memberInfo.${this.user.uid}`]: deleteField(),
-    });
+    await this.removeMember(roomId, this.user.uid);
     await this.saveProfile({ roomId: null });
   }
 
