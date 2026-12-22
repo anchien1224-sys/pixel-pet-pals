@@ -409,6 +409,13 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .jp-hint { position: absolute; top: 30%; left: 0; right: 0; margin: 0 auto; width: max-content; background: var(--line); padding: 6px 10px; font-size: 13px; pointer-events: none; transition: opacity .6s; }
 .jp-side { position: absolute; bottom: 14px; width: 84px; height: 84px; border-radius: 50%; background: rgba(244, 236, 255, .16); box-shadow: 0 0 0 4px rgba(11, 8, 22, .55), inset 0 -6px 0 rgba(11, 8, 22, .25); display: grid; place-items: center; font-size: 34px; color: rgba(244, 236, 255, .75); pointer-events: none; }
 .jp-side.l { left: 14px; } .jp-side.r { right: 14px; }
+.sk-wrap { flex: 1; display: grid; place-items: center; position: relative; min-height: 0; touch-action: none; cursor: pointer; }
+.sk-canvas { image-rendering: pixelated; image-rendering: crisp-edges; box-shadow: 0 0 0 var(--px) var(--line); }
+.sk-hint { position: absolute; top: 34%; left: 0; right: 0; margin: 0 auto; width: max-content; background: var(--line); padding: 6px 10px; font-size: 13px; pointer-events: none; transition: opacity .6s; }
+.sk-hint.hide { opacity: 0; }
+.sk-pop { position: absolute; top: 22%; left: 0; right: 0; text-align: center; color: var(--yellow, #ffd84d); font-size: 18px; text-shadow: 2px 2px 0 var(--line), -2px -2px 0 var(--line), 2px -2px 0 var(--line), -2px 2px 0 var(--line); pointer-events: none; opacity: 0; }
+.sk-pop.show { animation: skPop 1s steps(8) forwards; }
+@keyframes skPop { 0% { opacity: 0; transform: translateY(6px) scale(.8); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
 .jp-side.on { background: rgba(255, 143, 177, .5); color: #fff; }
 .hp-wrap { flex: 1; display: grid; place-items: center; position: relative; min-height: 0; }
 .hp-canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; box-shadow: 0 0 0 var(--px) var(--line); }

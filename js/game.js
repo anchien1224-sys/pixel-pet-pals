@@ -294,6 +294,7 @@ export const GAMES = {
   blocks: { name: "方塊堆堆樂", better: "high", unit: "分" },
   hoops:  { name: "投籃機",     better: "high", unit: "分" },
   jump:   { name: "麻糬跳跳",   better: "high", unit: "公尺" },
+  stack:  { name: "疊疊樂",     better: "high", unit: "層" },
   guess:  { name: "猜數字",     better: "low",  unit: "次猜中" },
 };
 
