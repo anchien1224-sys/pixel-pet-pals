@@ -269,7 +269,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .editing .furni { cursor: grab; outline: 2px dashed #ffffff55; outline-offset: 2px; }
 .editing .furni.sel { outline: 2px dashed var(--yellow); }
 .editing .furni.dragging { cursor: grabbing; filter: drop-shadow(0 6px 0 #00000066); }
-.editing::after { content: ""; position: absolute; inset: 0; z-index: 150; pointer-events: none;
+.room-box.editing::after { content: ""; position: absolute; inset: 0; z-index: 150; pointer-events: none;
   background-image: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px); background-size: 14px 14px; }
 .editing .pet-wrap { opacity: .45; pointer-events: none !important; }
 .editing .pet-wrap .bubble { display: none; }

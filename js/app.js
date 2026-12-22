@@ -1461,7 +1461,7 @@ function petWalkTo(x, y, z) {
   const dx = ((x - pet.x) / 100) * scene.clientWidth, dy = ((y - pet.y) / 100) * scene.clientHeight;
   if (Math.abs(dx) > 2) pet.face = dx < 0 ? -1 : 1;
   pet.x = x; pet.y = y;
-  const ms = Math.round(Math.min(3500, Math.hypot(dx, dy) * 14));
+  const ms = Math.round(Math.min(7000, Math.hypot(dx, dy) * 14)); // 房間變寬，最遠要走久一點，速度才不會忽快忽慢
   petPlace(ms, z);
   return ms;
 }
