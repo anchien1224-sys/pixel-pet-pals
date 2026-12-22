@@ -84,6 +84,13 @@ const SFX = {
   bounce: (t) => tone(t, 330, 0.07, { vol: 0.16, to: 560 }),
   spring: (t) => tone(t, 300, 0.22, { vol: 0.3, to: 1000 }),
   crack: (t) => { noise(t, 0.09, 0.35); tone(t, 180, 0.08, { vol: 0.2, to: 90 }); },
+  // 跟我做：6 個動作各一個音（Do Re Mi Sol La 高音 Do）
+  note0: (t) => tone(t, N(72), 0.16, { vol: 0.35 }),
+  note1: (t) => tone(t, N(74), 0.16, { vol: 0.35 }),
+  note2: (t) => tone(t, N(76), 0.16, { vol: 0.35 }),
+  note3: (t) => tone(t, N(79), 0.16, { vol: 0.35 }),
+  note4: (t) => tone(t, N(81), 0.16, { vol: 0.35 }),
+  note5: (t) => tone(t, N(84), 0.16, { vol: 0.35 }),
   stack: (t) => { tone(t, 260, 0.07, { type: "triangle", vol: 0.5, to: 170 }); noise(t, 0.03, 0.15); },
   cut: (t) => { tone(t, 300, 0.12, { type: "triangle", vol: 0.45, to: 120 }); noise(t, 0.05, 0.2); },
   perfect: (t) => { tone(t, N(84), 0.06, { vol: 0.3 }); tone(t + 0.06, N(91), 0.1, { vol: 0.3 }); },
