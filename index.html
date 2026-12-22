@@ -124,6 +124,7 @@
             </div>
             <button class="btn primary wide big-btn" id="btn-feed"><i class="ic ic-camera"></i> 拍照餵食</button>
             <button class="btn danger wide big-btn hidden" id="btn-revive"><i class="ic ic-star"></i> 花 50 金幣復活</button>
+            <button class="btn wide" id="btn-book"><i class="ic ic-book"></i> 圖鑑 <span id="book-count"></span></button>
             <p class="tiny center" id="feed-hint">每張照片 +10 經驗值。每日任務做到就自動完成，各 +5 經驗值、+10 金幣</p>
           </div>
         </div>
@@ -187,7 +188,6 @@
             <button class="chip" data-sec="season"><i class="ic ic-tree"></i> <span>季節限定</span></button>
             <button class="chip" data-sec="decor"><i class="ic ic-brick"></i> 壁紙地板</button>
             <button class="chip" data-sec="wear"><i class="ic ic-hat"></i> 服裝</button>
-            <button class="chip" data-sec="book"><i class="ic ic-book"></i> 圖鑑</button>
           </div>
           <div class="shop-sec" id="sec-furni"><div class="shop-grid" id="shop-grid"></div></div>
           <div class="shop-sec hidden" id="sec-season">
@@ -207,11 +207,6 @@
             <h3>眼鏡</h3>
             <div class="shop-grid" id="wear-face-grid"></div>
             <p class="tiny">有些服裝只有扭蛋機轉得到，轉到了就會出現在這裡。</p>
-          </div>
-          <div class="shop-sec hidden" id="sec-book">
-            <p class="book-total" id="book-total"></p>
-            <p class="tiny">拿過的東西都會記在這裡（收起來、賣掉也算）。還沒拿到的是黑影，看看要去哪裡找吧！</p>
-            <div id="book-list"></div>
           </div>
           <div class="panel">
             <h3><i class="ic ic-box"></i> 倉庫</h3>
@@ -366,6 +361,18 @@
       <p class="tiny" id="rooms-tip"></p>
       <button class="btn primary wide" id="btn-rooms-add">＋ 加入或建立房間</button>
       <button class="btn wide" id="btn-rooms-close">關閉</button>
+    </div>
+  </div>
+
+  <!-- 圖鑑（寵物頁打開） -->
+  <div class="modal" id="modal-book">
+    <div class="modal-box book-box">
+      <div class="book-head"><h3><i class="ic ic-book"></i> 圖鑑</h3><button class="btn" id="btn-book-close">關閉</button></div>
+      <div class="book-scroll">
+        <p class="book-total" id="book-total"></p>
+        <p class="tiny">拿過的東西都會記在這裡（收起來、賣掉也算）。還沒拿到的是黑影，看看要去哪裡找吧！</p>
+        <div id="book-list"></div>
+      </div>
     </div>
   </div>
 

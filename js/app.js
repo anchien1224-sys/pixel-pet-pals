@@ -1445,6 +1445,7 @@ function renderBook() {
     }
     list.append(box);
   }
+  $("#book-count").textContent = `${have} / ${all}`;
   $("#book-total").textContent = `已收集 ${have} / ${all}${have === all ? "　全收集！" : ""}`;
 }
 
@@ -2327,6 +2328,7 @@ function bindBackButton() {
     [open("#modal-checkin"), shut("#modal-checkin")],
     [open("#modal-storage"), shut("#modal-storage")],
     [open("#modal-rooms"), shut("#modal-rooms")],
+    [open("#modal-book"), shut("#modal-book")],
     [open("#modal-feed"), shut("#modal-feed")],
     [open("#cam"), closeCamera],
     [open("#game-result"), closeGame],
@@ -2365,6 +2367,9 @@ function bind() {
     state.profile.name = n;
     return n;
   };
+  $("#btn-book").onclick = () => { $("#modal-book").classList.add("open"); $(".book-scroll").scrollTop = 0; };
+  $("#btn-book-close").onclick = () => $("#modal-book").classList.remove("open");
+  $("#modal-book").addEventListener("click", (e) => { if (e.target.id === "modal-book") e.currentTarget.classList.remove("open"); });
   $("#btn-rooms").onclick = openRooms;
   $("#btn-rooms2").onclick = openRooms;
   $("#btn-rooms-close").onclick = () => $("#modal-rooms").classList.remove("open");
