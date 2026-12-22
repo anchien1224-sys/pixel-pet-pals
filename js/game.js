@@ -99,25 +99,26 @@ export function applyRevive(room, { now = Date.now() } = {}) {
 // ---------------- 每日任務 ----------------
 // 都是程式能自己檢查的事（以前是「拍天空」這種拍照任務，但亂拍也能過）
 // kind：要累計的動作；score:遊戲id 是「單場分數到多少」；goal：要做到多少
+// tier：每天從 care（照顧）、play（多玩幾場）、hard（單場挑戰）各出一題，所以不會整天都是簡單的
 // 每個人每天的進度存在 rooms/{id}/missionDone/{日期_uid} 的 prog 裡
 export const MISSION_POOL = [
-  { id: "feed1",   text: "拍照餵寵物吃 1 次飯",     kind: "feed",    goal: 1,  icon: "m-feed",  go: "feed" },
-  { id: "feed2",   text: "今天餵寵物 2 次",         kind: "feed",    goal: 2,  icon: "m-snack", go: "feed" },
-  { id: "pet5",    text: "摸摸寵物 5 下",           kind: "pet",     goal: 5,  icon: "paw",     go: "pet" },
-  { id: "pet15",   text: "摸摸寵物 15 下",          kind: "pet",     goal: 15, icon: "paw",     go: "pet" },
-  { id: "game1",   text: "玩 1 場小遊戲",           kind: "game",    goal: 1,  icon: "gamepad", go: "games" },
-  { id: "game3",   text: "玩 3 場小遊戲",           kind: "game",    goal: 3,  icon: "gamepad", go: "games" },
-  { id: "gcoin15", text: "從小遊戲賺 15 金幣",      kind: "gcoins",  goal: 15, icon: "coin",    go: "games" },
-  { id: "jump30",  text: "麻糬跳跳跳到 30 公尺",    kind: "score:jump",  goal: 30, icon: "jump",  go: "games" },
-  { id: "stack10", text: "疊疊樂疊到 10 層",        kind: "score:stack", goal: 10, icon: "stack", go: "games" },
-  { id: "simon3",  text: "跟我做過 3 關",           kind: "score:simon", goal: 3,  icon: "simon", go: "games" },
-  { id: "hoops15", text: "投籃機一場拿 15 分",      kind: "score:hoops", goal: 15, icon: "ball",  go: "games" },
-  { id: "heart2",  text: "在動態按 2 個愛心",       kind: "heart",   goal: 2,  icon: "heart",   go: "feed-list" },
-  { id: "comment1", text: "在動態留 1 則言",        kind: "comment", goal: 1,  icon: "comment", go: "feed-list" },
-  { id: "machine1", text: "玩 1 次夾娃娃機或扭蛋機", kind: "machine", goal: 1,  icon: "claw",    go: "games" },
-  { id: "wear1",   text: "幫寵物換一件衣服",        kind: "wear",    goal: 1,  icon: "hat",     go: "shop" },
-  { id: "move1",   text: "在房間「擺放」移動 1 個家具", kind: "move", goal: 1,  icon: "sofa",    go: "pet" },
+  { tier: "care", id: "feed2",    text: "今天餵寵物 2 次",          kind: "feed",    goal: 2,  icon: "m-feed",  go: "feed" },
+  { tier: "care", id: "feed3",    text: "今天餵寵物 3 次",          kind: "feed",    goal: 3,  icon: "m-snack", go: "feed" },
+  { tier: "care", id: "pet50",    text: "摸摸寵物 50 下",           kind: "pet",     goal: 50, icon: "paw",     go: "pet" },
+  { tier: "care", id: "heart3",   text: "在動態按 3 個愛心",        kind: "heart",   goal: 3,  icon: "heart",   go: "feed-list" },
+  { tier: "care", id: "comment3", text: "在動態留 3 則言",          kind: "comment", goal: 3,  icon: "comment", go: "feed-list" },
+  { tier: "care", id: "move5",    text: "在房間「擺放」移動 5 次家具", kind: "move", goal: 5,  icon: "sofa",    go: "pet" },
+  { tier: "play", id: "game4",    text: "玩 4 場小遊戲",            kind: "game",    goal: 4,  icon: "gamepad", go: "games" },
+  { tier: "play", id: "game6",    text: "玩 6 場小遊戲",            kind: "game",    goal: 6,  icon: "gamepad", go: "games" },
+  { tier: "play", id: "gcoin25",  text: "從小遊戲賺 25 金幣",       kind: "gcoins",  goal: 25, icon: "coin",    go: "games" },
+  { tier: "play", id: "gcoin40",  text: "從小遊戲賺 40 金幣",       kind: "gcoins",  goal: 40, icon: "coin",    go: "games" },
+  { tier: "hard", id: "jump80",   text: "麻糬跳跳一場跳到 80 公尺", kind: "score:jump",   goal: 80,  icon: "jump",  go: "games" },
+  { tier: "hard", id: "stack20",  text: "疊疊樂一場疊到 20 層",     kind: "score:stack",  goal: 20,  icon: "stack", go: "games" },
+  { tier: "hard", id: "simon5",   text: "跟我做一場過 5 關",        kind: "score:simon",  goal: 5,   icon: "simon", go: "games" },
+  { tier: "hard", id: "hoops30",  text: "投籃機一場拿 30 分",       kind: "score:hoops",  goal: 30,  icon: "ball",  go: "games" },
+  { tier: "hard", id: "blocks1000", text: "方塊堆堆樂一場拿 1000 分", kind: "score:blocks", goal: 1000, icon: "blocks", go: "games" },
 ];
+const MISSION_TIERS = ["care", "play", "hard"];
 
 // 這個任務的進度（prog 是 { 動作: 次數 }）
 export const missionProgress = (m, prog = {}) => Math.min(m.goal, prog[m.kind] || 0);
@@ -171,19 +172,12 @@ function hash(str) {
   return h >>> 0;
 }
 
-// 同一個房間、同一天，大家拿到的 3 個任務都一樣
+// 同一個房間、同一天，大家拿到的 3 個任務都一樣（每種 tier 一題）
 export function missionsFor(roomId, dateKey) {
-  const pool = [...MISSION_POOL];
-  let seed = hash(roomId + "|" + dateKey);
-  const out = [];
-  while (out.length < 3 && pool.length) {
-    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-    const m = pool.splice(seed % pool.length, 1)[0];
-    // 同一種動作一天只出一個（不會同時有「摸 5 下」和「摸 15 下」）；小遊戲的分數任務也只出一個
-    const group = (x) => x.kind.startsWith("score:") ? "score" : x.kind;
-    if (!out.some((o) => group(o) === group(m))) out.push(m);
-  }
-  return out;
+  return MISSION_TIERS.map((tier) => {
+    const pool = MISSION_POOL.filter((m) => m.tier === tier);
+    return pool[hash(`${roomId}|${dateKey}|${tier}`) % pool.length];
+  });
 }
 
 // ---------------- 小工具 ----------------
