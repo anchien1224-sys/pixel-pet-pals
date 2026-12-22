@@ -469,6 +469,21 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .gs-history .hit { background: var(--yellow); color: var(--line); }
 .arcade-deck.gs-pad { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 300px; margin-top: auto; }
 .gs-pad .ab { height: 50px; }
+/* 矮螢幕：整個縮小，數字鍵盤才放得下 */
+@media (max-height: 640px) {
+  .gs-wrap { gap: 5px; }
+  .gs-pet { width: 48px; height: 48px; margin-top: 40px; flex: none; }
+  .gs-range { font-size: 26px; }
+  .gs-input { font-size: 22px; padding: 2px 12px; }
+  .arcade-deck.gs-pad { gap: 6px; padding: 8px; flex: none; }
+  .gs-pad .ab { height: 40px; }
+}
+/* 手機橫放：左邊題目、右邊鍵盤 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .gs-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: repeat(6, auto); align-content: center; justify-items: center; column-gap: 12px; }
+  .gs-wrap > * { grid-column: 1; }
+  .gs-wrap > .gs-pad { grid-column: 2; grid-row: 1 / -1; align-self: center; margin: 0; }
+}
 
 /* ---------- 像素圖示 ---------- */
 .ic { display: inline-block; width: 20px; height: 20px; background-size: 100% 100%; image-rendering: pixelated; vertical-align: -4px; flex-shrink: 0; }
@@ -606,3 +621,11 @@ h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
 .ach-bar { position: relative; width: 100%; height: 16px; margin-top: 4px; background: var(--bg); box-shadow: 0 0 0 2px var(--line); }
 .ach-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #6a5acd; }
 .ach-bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; line-height: 1; }
+
+/* ============ 很窄的手機（寬 320） ============ */
+@media (max-width: 359px) {
+  .arcade-deck.bk-pad { --rb: 58px; gap: 8px; padding: 10px 8px; }
+  .edit-bar { gap: 6px; padding: 8px; }
+  .edit-bar .edit-hint { flex-basis: 100%; }
+  .edit-bar .btn { flex: 1 0 auto; padding: 7px 5px; font-size: 12px; }
+}
