@@ -127,7 +127,7 @@ export const WEAR = [
   ] },
 
   // ---------- 扭蛋限定 ----------
-  { id: "propeller", name: "竹蜻蜓帽", slot: "head", price: 0, prize: "gacha", rarity: "common", ov: 3, rows: [
+  { id: "propeller", name: "竹蜻蜓帽", slot: "head", price: 0, prize: "gacha", rarity: "super", ov: 3, rows: [
     ".RRRKKBBB.",
     "..KKYYKK..",
     ".KRRYYBBK.",
@@ -140,7 +140,7 @@ export const WEAR = [
     ".KrrK..KrrK.",
     "KNNNNNNNNNNK",
   ] },
-  { id: "unicorn", name: "獨角獸角", slot: "head", price: 0, prize: "gacha", rarity: "super", ov: 2, rows: [
+  { id: "unicorn", name: "獨角獸角", slot: "head", price: 0, prize: "gacha", rarity: "common", ov: 2, rows: [
     "..KK..",
     ".KYYK.",
     ".KccK.",
