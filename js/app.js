@@ -53,7 +53,7 @@ function ask(text, yes = "確定") {
 const state = {
   backend: null, user: null, profile: null, roomId: null, room: null,
   posts: [], mission: { done: [], prog: {} }, unsub: [], pendingPhoto: null, pendingMission: "",
-  commentUnsub: new Map(), lastSeenPost: Number(store("pp_lastSeen") || 0), setupSpecies: "mochi",
+  commentUnsub: new Map(), joinCode: "", lastSeenPost: Number(store("pp_lastSeen") || 0), setupSpecies: "mochi",
 };
 
 // ---------------- 啟動 ----------------
@@ -77,7 +77,7 @@ async function boot() {
   if (/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) $("#inapp-warning").classList.remove("hidden");
 
   const joinCode = new URLSearchParams(location.search).get("join");
-  if (joinCode) $("#setup-code").value = joinCode.toUpperCase();
+  if (joinCode) $("#setup-code").value = state.joinCode = joinCode.trim().toUpperCase();
 
   drawSprite($("#login-pet"), "egg");
   startSky($("#win-cv"), { extra: () => (state.room ? holidayToday(state.room)?.sky : null) });
@@ -116,6 +116,7 @@ function cleanup() {
   state.commentUnsub.forEach((f) => f());
   state.commentUnsub.clear();
   state.room = null; state.roomId = null; state.posts = [];
+  for (const el of [$("#set-pet"), $("#set-name")]) { el.value = ""; delete el.dataset.from; }
   $("#feed-list").innerHTML = "";
   postEls.clear();
   setEditing(false);
@@ -174,11 +175,29 @@ function enterRoom(roomId) {
     if (state.backend.setMyGuest && me && me.guest !== !!state.user.isAnon) state.backend.setMyGuest(roomId, !!state.user.isAnon).catch(() => {});
     if (!$("#screen-main").classList.contains("active")) show("screen-main");
     renderRoom(prev);
-    if (!prev) maybeAskCheckin();
+    if (!prev) { maybeAskCheckin(); maybeSwitchRoom(); }
   }, (e) => { onErr(e); show("screen-setup"); }));
   state.unsub.push(state.backend.watchPosts(roomId, (posts) => { state.posts = posts; renderFeed(); }, onErr));
   loadMissionDone();
   loadGameCoins();
+}
+
+// 已經在某個房間的人點了別人的邀請連結：問要不要換過去
+async function maybeSwitchRoom() {
+  const code = state.joinCode, oldId = state.roomId, uid = state.user.uid;
+  if (!code) return;
+  state.joinCode = "";
+  history.replaceState(history.state, "", location.pathname);
+  if (code === oldId) return;
+  if (!(await ask(`要離開現在的房間（代碼 ${oldId}），改加入房間 ${code} 嗎？原本的房間之後可以用代碼再加回去。`, "換房間"))) return;
+  if (state.roomId !== oldId) return;
+  try {
+    // 先確定新房間加得進去，才離開舊的
+    const id = await state.backend.joinRoom(code, state.profile.name);
+    if (state.profile.avatar) await state.backend.setMyAvatar(id, state.profile.avatar).catch(() => {});
+    enterRoom(id);
+    await state.backend.removeMember(oldId, uid);
+  } catch (e) { toastErr(e); }
 }
 
 async function loadMissionDone() {
@@ -279,13 +298,19 @@ function renderRoom(prev) {
       toast(`${state.room.petName} 變成${SPECIES[id].name}了！`);
     }
   });
-  if (document.activeElement !== $("#set-pet")) $("#set-pet").value = r.petName;
-  $("#set-name").value = state.profile.name;
+  fillInput($("#set-pet"), r.petName);
+  fillInput($("#set-name"), state.profile.name);
   $("#room-code").textContent = r.id;
   // 好友餵食時也播放一下吃東西動畫
-  if (prev && r.lastFedAt !== prev.lastFedAt && r.lastFedBy !== state.user.uid) {
+  if (prev && (r.totalFeeds || 0) > (prev.totalFeeds || 0) && r.lastFedBy !== state.user.uid) {
     playEat(`${r.memberInfo[r.lastFedBy]?.name || "好友"} 餵了我！`);
   }
+}
+
+// 資料更新時填入輸入框，但使用者改到一半的內容不蓋掉
+function fillInput(el, value) {
+  if (el.value === (el.dataset.from ?? "")) el.value = value;
+  el.dataset.from = value;
 }
 
 function renderPet() {
@@ -892,7 +917,7 @@ function renderMissions() {
   const mins = Math.ceil((mid - now) / 60000);
   $("#mission-reset").textContent = `${todayKey()}・還有 ${Math.floor(mins / 60)} 小時 ${mins % 60} 分鐘換新任務（每人各自完成，做到就自動完成）`;
   // 跨日了就重新讀取完成紀錄
-  if (state.missionDay && state.missionDay !== todayKey()) { state.missionDay = todayKey(); loadMissionDone(); }
+  if (state.missionDay && state.missionDay !== todayKey()) { state.missionDay = todayKey(); loadMissionDone(); loadGameCoins(); }
   state.missionDay = todayKey();
 }
 
@@ -2105,6 +2130,40 @@ async function run(btn, fn) {
   try { await fn(); } catch (e) { toastErr(e); } finally { btn.disabled = false; }
 }
 
+// ---------------- 手機的返回鍵 ----------------
+// 有東西開著（遊戲、相機、視窗、擺放模式）時，按返回只關掉最上面那一個，不會離開網頁
+function bindBackButton() {
+  const open = (s) => () => $(s).classList.contains("open");
+  const shut = (s) => () => $(s).classList.remove("open");
+  const layers = [ // 上面的排前面：[有沒有開著, 怎麼關]
+    [open("#modal-ask"), () => $("#btn-ask-no").click()],
+    [open("#modal-prize"), () => closePrize(false)],
+    [open("#modal-level"), shut("#modal-level")],
+    [open("#modal-checkin"), shut("#modal-checkin")],
+    [open("#modal-storage"), shut("#modal-storage")],
+    [open("#modal-feed"), shut("#modal-feed")],
+    [open("#cam"), closeCamera],
+    [open("#game-result"), closeGame],
+    [open("#game-overlay"), () => $("#btn-game-close").click()],
+    [() => editing, () => setEditing(false)],
+  ];
+  const top = () => layers.find(([isOpen]) => isOpen());
+  let leaving = false; // 正在自己退回上一頁
+  const sync = () => {
+    if (leaving) return;
+    const pushed = !!history.state?.layer;
+    if (top() && !pushed) history.pushState({ layer: true }, "");
+    else if (!top() && pushed) { leaving = true; history.back(); }
+  };
+  addEventListener("popstate", () => {
+    if (leaving) leaving = false;
+    else top()?.[1]();
+    sync();
+  });
+  const watch = new MutationObserver(sync);
+  $$(".modal, #cam, #game-overlay, #game-result, #room-scene").forEach((el) => watch.observe(el, { attributes: true, attributeFilter: ["class"] }));
+}
+
 // ---------------- 按鈕綁定 ----------------
 function bind() {
   // iPhone 的 Safari 要有 touchstart 監聽，按鈕按下去的效果（:active）才會馬上出現
@@ -2261,6 +2320,7 @@ function bind() {
   $("#room-scene").addEventListener("pointerdown", (e) => { if (editing && !e.target.classList.contains("furni")) selectFurni(null); });
   addEventListener("resize", () => { roomCentered = false; renderFurniture(); });
   bindRoomScroll();
+  bindBackButton();
 
   $("#btn-timetravel").onclick = async () => {
     const h = await state.backend.timeTravel(state.roomId, 24);

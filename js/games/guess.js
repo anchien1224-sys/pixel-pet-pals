@@ -47,6 +47,7 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
     input = "";
     if (!n || n < lo || n > hi) { sfx("error"); say(`要猜 ${lo}～${hi} 之間的數字喔！`); return render(); }
     tries++;
+    onScore(tries);
     const chip = document.createElement("span");
     chip.textContent = n;
     if (n === secret) {
@@ -56,7 +57,6 @@ export function start(root, { onScore, onEnd, petCanvas, petName }) {
       $(".gs-history").append(chip);
       say(`答對了！就是 ${secret}！`);
       $(".gs-lo").textContent = $(".gs-hi").textContent = secret;
-      onScore(tries);
       onEnd({ score: tries, coins: coinsFor(tries), text: `第 ${tries} 次就猜中了 ${secret}！` });
       return;
     }
