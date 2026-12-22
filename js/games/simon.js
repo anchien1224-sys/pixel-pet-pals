@@ -1,7 +1,7 @@
 // ============================================================
 //  跟我做：寵物在小舞台上依序做動作，看完照順序按一次
 //  6 種動作：跳一跳 / 轉圈圈 / 揮揮手 / 蹲下來 / 拍拍手 / 搖一搖
-//  第 1 關 2 個動作，之後每關多 1 個，每關都重新隨機出題；6 個動作輪流出現、不會連續一樣
+//  第 1 關 2 個動作，之後每關多 1 個，每關都重新隨機出題；6 個動作機率一樣、可以重複
 //  金幣：每過 2 關拿 1 金幣（一局最多 10）
 // ============================================================
 
@@ -58,24 +58,15 @@ export function start(root, { onScore, onEnd, petCanvas }) {
   const timers = [];
   const later = (ms, f) => timers.push(setTimeout(f, ms));
 
-  // 抽籤袋：6 個動作洗牌後輪流抽，抽完再重洗 → 每 6 個動作每一顆按鈕都會輪到一次
-  // 同一個動作不會連續出現兩次（新的一袋第一個跟上一個一樣就換掉）
-  let bag = [];
-  function nextAct() {
-    if (!bag.length) {
-      bag = ACTS.map((_, i) => i);
-      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-      if (bag[bag.length - 1] === seq[seq.length - 1]) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
-    }
-    return bag.pop();
-  }
+  // 每個動作都是 6 選 1，機率一樣（1/6），可以重複
+  function nextAct() { return Math.floor(Math.random() * ACTS.length); }
 
   function doAct(a, dur) { anim = { a, t0: performance.now(), dur }; sfx("note" + a); }
 
   function nextLevel() {
     level++;
     // 第 1 關就有 2 個動作，之後每關多 1 個；每一關都整串重新出題（不沿用上一關的順序）
-    seq = []; bag = [];
+    seq = [];
     while (seq.length < level + 1) seq.push(nextAct());
     showDots(0, true);
     show();
