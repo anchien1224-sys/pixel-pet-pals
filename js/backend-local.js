@@ -3,7 +3,7 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
@@ -72,16 +72,38 @@ export class LocalBackend {
   watchPosts(roomId, cb) { return this._watch(() => cb([...(this.data.posts[roomId] || [])].sort((a, b) => b.createdAt - a.createdAt))); }
   watchComments(roomId, postId, cb) { return this._watch(() => cb(this.data.comments[postId] || [])); }
 
-  async getMissionDone() { return this.data.missionDone[todayKey()] || []; }
+  _md() {
+    const d = this.data.missionDone[todayKey()];
+    // 舊版存的是陣列（拍照任務），換新任務後重新開始
+    if (!d || Array.isArray(d)) this.data.missionDone = { [todayKey()]: { done: [], prog: {} } };
+    return this.data.missionDone[todayKey()];
+  }
+  async getMissionDone() { const d = this._md(); return { done: [...d.done], prog: { ...d.prog } }; }
+  async addMissionProgress(roomId, kind, n = 1, max = false) {
+    const d = this._md();
+    d.prog[kind] = max ? Math.max(d.prog[kind] || 0, n) : (d.prog[kind] || 0) + n;
+    this._save();
+  }
+  async completeMission(roomId, id) {
+    const m = missionsFor(roomId, todayKey()).find((x) => x.id === id);
+    if (!m) throw new Error("今天沒有這個任務");
+    const d = this._md();
+    if (d.done.includes(id)) throw new Error("這個任務已經完成了");
+    if (missionProgress(m, d.prog) < m.goal) throw new Error("還沒做到喔！");
+    const room = this.data.rooms[roomId];
+    const { patch, result } = applyMissionReward(room);
+    Object.assign(room, patch);
+    d.done.push(id);
+    this._save();
+    return result;
+  }
 
   async feed(roomId, { dataUrl, caption, missionId, myName }) {
     const room = this.data.rooms[roomId];
     const date = todayKey();
-    const done = this.data.missionDone[date] || [];
-    const mission = !!missionId && missionsFor(roomId, date).some((m) => m.id === missionId) && !done.includes(missionId);
+    const mission = false; // 拍照不再算任務（任務改成「餵食幾次」這種程式能檢查的）
     const { patch, result } = applyFeed(room, { uid: this.user.uid, mission });
     Object.assign(room, patch);
-    if (mission) this.data.missionDone = { [date]: [...done, missionId] };
     this.data.posts[roomId].push({
       id: "p" + Date.now(), uid: this.user.uid, name: myName, caption: caption || "",
       missionId: mission ? missionId : "", imageUrl: dataUrl, createdAt: Date.now(), likes: [], commentCount: 0,

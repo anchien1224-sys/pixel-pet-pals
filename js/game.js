@@ -9,7 +9,7 @@ import { WEAR, WEAR_BY_ID } from "./wear.js";
 
 export const MAX_MEMBERS = 6;          // 我 + 最多 5 位好友
 export const FEED_XP = 10;             // 每張照片的經驗值
-export const MISSION_BONUS_XP = 5;     // 任務照片額外經驗值
+export const MISSION_BONUS_XP = 5;     // 完成一個任務的經驗值
 export const MISSION_COINS = 10;       // 完成一個任務的金幣
 export const START_COINS = 20;         // 新寵物的起始金幣
 export const REVIVE_COST = 50;         // 復活費用
@@ -96,29 +96,42 @@ export function applyRevive(room, { now = Date.now() } = {}) {
 }
 
 // ---------------- 每日任務 ----------------
-// 每日任務（圖示在 icons.js，名字是 m-任務id）
+// 都是程式能自己檢查的事（以前是「拍天空」這種拍照任務，但亂拍也能過）
+// kind：要累計的動作；score:遊戲id 是「單場分數到多少」；goal：要做到多少
+// 每個人每天的進度存在 rooms/{id}/missionDone/{日期_uid} 的 prog 裡
 export const MISSION_POOL = [
-  { id: "lunch",   text: "拍今天的午餐" },
-  { id: "sky",     text: "拍天空" },
-  { id: "drink",   text: "拍你現在喝的飲料" },
-  { id: "shoes",   text: "拍你今天穿的鞋子" },
-  { id: "green",   text: "拍一個綠色植物" },
-  { id: "window",  text: "拍窗外的風景" },
-  { id: "desk",    text: "拍你的桌面" },
-  { id: "red",     text: "拍一個紅色的東西" },
-  { id: "selfie",  text: "來張自拍" },
-  { id: "snack",   text: "拍今天的點心" },
-  { id: "street",  text: "拍路上看到的有趣東西" },
-  { id: "animal",  text: "拍一隻動物" },
-  { id: "light",   text: "拍一盞燈" },
-  { id: "book",    text: "拍你正在看的東西" },
-  { id: "hand",    text: "拍你的手比個手勢" },
-  { id: "dinner",  text: "拍今天的晚餐" },
-  { id: "circle",  text: "拍一個圓形的東西" },
-  { id: "old",     text: "拍一個有回憶的物品" },
-  { id: "shadow",  text: "拍一個影子" },
-  { id: "flower",  text: "拍一朵花" },
+  { id: "feed1",   text: "拍照餵寵物吃 1 次飯",     kind: "feed",    goal: 1,  icon: "m-feed",  go: "feed" },
+  { id: "feed2",   text: "今天餵寵物 2 次",         kind: "feed",    goal: 2,  icon: "m-snack", go: "feed" },
+  { id: "pet5",    text: "摸摸寵物 5 下",           kind: "pet",     goal: 5,  icon: "paw",     go: "pet" },
+  { id: "pet15",   text: "摸摸寵物 15 下",          kind: "pet",     goal: 15, icon: "paw",     go: "pet" },
+  { id: "game1",   text: "玩 1 場小遊戲",           kind: "game",    goal: 1,  icon: "gamepad", go: "games" },
+  { id: "game3",   text: "玩 3 場小遊戲",           kind: "game",    goal: 3,  icon: "gamepad", go: "games" },
+  { id: "gcoin15", text: "從小遊戲賺 15 金幣",      kind: "gcoins",  goal: 15, icon: "coin",    go: "games" },
+  { id: "jump30",  text: "麻糬跳跳跳到 30 公尺",    kind: "score:jump",  goal: 30, icon: "jump",  go: "games" },
+  { id: "stack10", text: "疊疊樂疊到 10 層",        kind: "score:stack", goal: 10, icon: "stack", go: "games" },
+  { id: "simon3",  text: "跟我做過 3 關",           kind: "score:simon", goal: 3,  icon: "simon", go: "games" },
+  { id: "hoops15", text: "投籃機一場拿 15 分",      kind: "score:hoops", goal: 15, icon: "ball",  go: "games" },
+  { id: "heart2",  text: "在動態按 2 個愛心",       kind: "heart",   goal: 2,  icon: "heart",   go: "feed-list" },
+  { id: "comment1", text: "在動態留 1 則言",        kind: "comment", goal: 1,  icon: "comment", go: "feed-list" },
+  { id: "machine1", text: "玩 1 次夾娃娃機或扭蛋機", kind: "machine", goal: 1,  icon: "claw",    go: "games" },
+  { id: "wear1",   text: "幫寵物換一件衣服",        kind: "wear",    goal: 1,  icon: "hat",     go: "shop" },
+  { id: "move1",   text: "在房間「擺放」移動 1 個家具", kind: "move", goal: 1,  icon: "sofa",    go: "pet" },
 ];
+
+// 這個任務的進度（prog 是 { 動作: 次數 }）
+export const missionProgress = (m, prog = {}) => Math.min(m.goal, prog[m.kind] || 0);
+
+// 完成任務的獎勵：金幣 + 經驗值（可能升級）
+export function applyMissionReward(room) {
+  let level = room.level, xp = room.xp + MISSION_BONUS_XP;
+  const oldStage = stageOf(level).id;
+  let leveledUp = false;
+  while (xp >= xpToNext(level)) { xp -= xpToNext(level); level++; leveledUp = true; }
+  return {
+    patch: { coins: room.coins + MISSION_COINS, level, xp },
+    result: { coins: MISSION_COINS, gained: MISSION_BONUS_XP, leveledUp, evolved: stageOf(level).id !== oldStage, level, stage: stageOf(level) },
+  };
+}
 
 // ---------------- 每日簽到 ----------------
 // 每個人每天簽到一次，金幣進全房間；連續簽到第 7 天是大獎，之後重新從第 1 天算
@@ -162,9 +175,12 @@ export function missionsFor(roomId, dateKey) {
   const pool = [...MISSION_POOL];
   let seed = hash(roomId + "|" + dateKey);
   const out = [];
-  while (out.length < 3) {
+  while (out.length < 3 && pool.length) {
     seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-    out.push(pool.splice(seed % pool.length, 1)[0]);
+    const m = pool.splice(seed % pool.length, 1)[0];
+    // 同一種動作一天只出一個（不會同時有「摸 5 下」和「摸 15 下」）；小遊戲的分數任務也只出一個
+    const group = (x) => x.kind.startsWith("score:") ? "score" : x.kind;
+    if (!out.some((o) => group(o) === group(m))) out.push(m);
   }
   return out;
 }

@@ -4,7 +4,7 @@
 import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
-  xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
+  xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
   furnitureOf, clampPos as clampPosLocal, ROOM_X_MIN, ROOM_X_MAX, ownsDecor, ownsWear,
   applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies,
 } from "./game.js";
@@ -36,7 +36,7 @@ function store(key, val) {
 }
 
 // 任務的像素圖示（沒有任務 = 一般餵食）
-const missionIcon = (id) => ic(id ? "m-" + id : "m-feed");
+const missionIcon = (id) => ic(id ? "m-" + id : "m-feed"); // 舊的拍照任務（動態牆上舊照片的標籤）
 
 // 像素風確認視窗（取代瀏覽器的 confirm）
 function ask(text, yes = "確定") {
@@ -52,7 +52,7 @@ function ask(text, yes = "確定") {
 
 const state = {
   backend: null, user: null, profile: null, roomId: null, room: null,
-  posts: [], missionDone: [], unsub: [], pendingPhoto: null, pendingMission: "",
+  posts: [], mission: { done: [], prog: {} }, unsub: [], pendingPhoto: null, pendingMission: "",
   commentUnsub: new Map(), lastSeenPost: Number(store("pp_lastSeen") || 0), setupSpecies: "mochi",
 };
 
@@ -182,8 +182,65 @@ function enterRoom(roomId) {
 }
 
 async function loadMissionDone() {
-  try { state.missionDone = await state.backend.getMissionDone(state.roomId); } catch { state.missionDone = []; }
+  try { state.mission = await state.backend.getMissionDone(state.roomId); } catch { state.mission = { done: [], prog: {} }; }
   renderMissions();
+  checkMissions();
+}
+
+// ---------------- 每日任務進度 ----------------
+// 做了某個動作就記一筆（摸摸這種會連按的，先在手機上累積，停下來 0.8 秒再一次存）
+// max = true：小遊戲的單場分數，只記最高的
+const missionBuf = {};
+let missionFlushT = 0, missionQueue = Promise.resolve();
+const missionClaiming = new Set();
+function track(kind, n = 1, max = false) {
+  if (!state.roomId || !(n > 0)) return;
+  const prog = state.mission.prog;
+  prog[kind] = max ? Math.max(prog[kind] || 0, n) : (prog[kind] || 0) + n;
+  // 今天的任務裡沒有這個動作就不用存
+  if (!missionsFor(state.roomId, todayKey()).some((m) => m.kind === kind)) return;
+  if (max) { missionQueue = missionQueue.then(() => state.backend.addMissionProgress(state.roomId, kind, n, true)).catch(() => {}); checkMissions(); return; }
+  missionBuf[kind] = (missionBuf[kind] || 0) + n;
+  clearTimeout(missionFlushT);
+  missionFlushT = setTimeout(flushMissions, 800);
+  renderMissions();
+}
+function flushMissions() {
+  const roomId = state.roomId;
+  for (const [kind, n] of Object.entries(missionBuf)) {
+    delete missionBuf[kind];
+    missionQueue = missionQueue.then(() => state.backend.addMissionProgress(roomId, kind, n)).catch(() => {});
+  }
+  checkMissions();
+}
+// 做到了就自動完成、領獎勵（等進度存好再領，伺服器會再檢查一次）
+function checkMissions() {
+  if (!state.roomId) return;
+  const roomId = state.roomId;
+  for (const m of missionsFor(roomId, todayKey())) {
+    if (state.mission.done.includes(m.id) || missionClaiming.has(m.id)) continue;
+    if (missionProgress(m, state.mission.prog) < m.goal) continue;
+    missionClaiming.add(m.id);
+    missionQueue = missionQueue.then(async () => {
+      try {
+        const res = await state.backend.completeMission(roomId, m.id);
+        if (state.roomId !== roomId) return;
+        state.mission.done = [...state.mission.done, m.id];
+        sfx("coin");
+        toast(`任務完成「${m.text}」！+${res.coins} 金幣　+${res.gained} XP`);
+        if (res.leveledUp) setTimeout(() => showLevelUp(res), 1500);
+      } catch (e) { if (!/已經完成/.test(e.message)) console.warn(e); else state.mission.done = [...state.mission.done, m.id]; }
+      finally { missionClaiming.delete(m.id); renderMissions(); }
+    });
+  }
+  renderMissions();
+}
+function goMission(m) {
+  if (m.go === "feed") return openCamera();
+  if (m.go === "pet") { switchView("view-pet"); if (m.kind === "move") setTimeout(() => toast("按房間右上角的「擺放」，拖一個家具換位置"), 300); else setTimeout(() => toast("點一下寵物就是摸摸牠"), 300); return; }
+  if (m.go === "feed-list") return switchView("view-feed");
+  if (m.go === "shop") { switchView("view-shop"); setTimeout(() => toast("在商店的「服裝」幫寵物換衣服"), 300); return; }
+  switchView("view-games");
 }
 
 // ---------------- 先在畫面上改好，再等伺服器 ----------------
@@ -260,7 +317,7 @@ function renderPet() {
   $("#btn-revive").innerHTML = `${ic("star")} 花 ${REVIVE_COST} 金幣復活（目前 ${r.coins}）`;
   $("#feed-hint").textContent = dead
     ? "超過 7 天沒人餵…集滿金幣就能讓牠復活"
-    : `每張照片 +10 經驗值，完成每日任務再 +5 經驗值、+${MISSION_COINS} 金幣`;
+    : `每張照片 +10 經驗值。每日任務做到就自動完成，各 +5 經驗值、+${MISSION_COINS} 金幣`;
 
   updateRoomLight();
   if (!cv.classList.contains("eat") && !pet.talking) $("#pet-bubble").textContent = bubbleText(health, stage);
@@ -443,8 +500,7 @@ function openCamera(missionId = "") {
   if (!state.room) return;
   if (healthOf(state.room).id === "dead") return toast("寵物變成墓碑了，要先復活");
   state.pendingMission = missionId;
-  const m = missionId && missionsFor(state.roomId, todayKey()).find((x) => x.id === missionId);
-  $("#cam-mission").innerHTML = `${missionIcon(m?.id)} ${m ? "任務：" + m.text : "一般餵食"}`;
+  $("#cam-mission").innerHTML = `${ic("m-feed")} 拍照餵食`;
   cam.open = true;
   $("#cam").classList.add("open");
   setZoom(1);
@@ -541,22 +597,7 @@ async function onPhotoChosen(file) {
   } catch (e) { return toast("這張照片讀不到，換一張試試"); }
   $("#feed-preview").src = state.pendingPhoto.dataUrl;
   $("#feed-caption").value = "";
-  renderMissionChips();
   $("#modal-feed").classList.add("open");
-}
-
-function renderMissionChips() {
-  const box = $("#feed-missions");
-  box.innerHTML = "";
-  const opts = [{ id: "", text: "一般餵食" }, ...missionsFor(state.roomId, todayKey())];
-  opts.forEach((m) => {
-    const b = document.createElement("button");
-    b.className = "chip" + (m.id === state.pendingMission ? " sel" : "");
-    b.innerHTML = `${missionIcon(m.id)} ${m.text}`;
-    if (m.id && state.missionDone.includes(m.id)) { b.disabled = true; b.title = "今天已完成"; }
-    b.onclick = () => { state.pendingMission = m.id; renderMissionChips(); };
-    box.append(b);
-  });
 }
 
 async function doFeed() {
@@ -564,7 +605,7 @@ async function doFeed() {
   btn.disabled = true; btn.textContent = "上傳中…";
   try {
     const { blob, dataUrl } = state.pendingPhoto;
-    const missionId = state.pendingMission;
+    const missionId = ""; // 拍照不再算任務
     const result = await state.backend.feed(state.roomId, {
       blob, dataUrl, caption: $("#feed-caption").value.trim(), missionId, myName: state.profile.name,
     });
@@ -572,7 +613,7 @@ async function doFeed() {
     switchView("view-pet");
     playEat("好好吃！", result);
     sfx("feed");
-    if (result.coins) { state.missionDone = [...state.missionDone, missionId]; renderMissions(); }
+    track("feed");
     if (result.leveledUp) setTimeout(() => showLevelUp(result), 1300);
   } catch (e) { toastErr(e); }
   finally { btn.disabled = false; btn.textContent = "餵食！"; }
@@ -692,7 +733,7 @@ function buildPost(p) {
 
   el.querySelector(".like").onclick = (e) => {
     const cur = state.posts.find((x) => x.id === p.id);
-    if (!(cur.likes || []).includes(state.user.uid)) sfx("heart");
+    if (!(cur.likes || []).includes(state.user.uid)) { sfx("heart"); track("heart"); }
     state.backend.toggleLike(state.roomId, cur).catch(toastErr);
     const btn = e.currentTarget;
     btn.classList.remove("heart-pop"); void btn.offsetWidth; btn.classList.add("heart-pop");
@@ -700,7 +741,7 @@ function buildPost(p) {
   };
   el.querySelector(".post-img").ondblclick = () => {
     const cur = state.posts.find((x) => x.id === p.id);
-    if (!cur.likes?.includes(state.user.uid)) state.backend.toggleLike(state.roomId, cur).catch(toastErr);
+    if (!cur.likes?.includes(state.user.uid)) { state.backend.toggleLike(state.roomId, cur).catch(toastErr); track("heart"); }
   };
   el.querySelector(".cmt").onclick = () => toggleComments(el, p.id);
   el.querySelector(".del")?.addEventListener("click", async () => {
@@ -712,7 +753,7 @@ function buildPost(p) {
     const text = input.value.trim();
     if (!text) return;
     input.value = "";
-    try { await state.backend.addComment(state.roomId, p.id, text, state.profile.name); }
+    try { await state.backend.addComment(state.roomId, p.id, text, state.profile.name); track("comment"); }
     catch (err) { input.value = text; toastErr(err); }
   };
   refreshTimes(el);
@@ -824,18 +865,19 @@ function renderMissions() {
   const missions = missionsFor(state.roomId, todayKey());
   let left = 0;
   missions.forEach((m) => {
-    const done = state.missionDone.includes(m.id);
+    const done = state.mission.done.includes(m.id);
     if (!done) left++;
+    const n = done ? m.goal : missionProgress(m, state.mission.prog);
     const el = document.createElement("div");
     el.className = "panel mission" + (done ? " done" : "");
-    el.innerHTML = `<div class="icon">${missionIcon(m.id)}</div>
-      <div class="info"><b></b><br><small>+${MISSION_COINS} ${COIN}　+5 XP</small></div>`;
+    el.innerHTML = `<div class="icon">${ic(m.icon)}</div>
+      <div class="info"><b></b><div class="m-bar"><i style="width:${(n / m.goal) * 100}%"></i><span>${n} / ${m.goal}</span></div><small>+${MISSION_COINS} ${COIN}　+5 XP</small></div>`;
     el.querySelector("b").textContent = m.text;
     if (done) {
       const c = document.createElement("span"); c.className = "check"; c.innerHTML = `${ic("check")} 完成`; el.append(c);
     } else {
-      const b = document.createElement("button"); b.className = "btn primary"; b.textContent = "去拍照";
-      b.onclick = () => openCamera(m.id);
+      const b = document.createElement("button"); b.className = "btn primary"; b.textContent = "去做";
+      b.onclick = () => goMission(m);
       el.append(b);
     }
     list.append(el);
@@ -848,7 +890,7 @@ function renderMissions() {
   badge.classList.toggle("hidden", left === 0);
   const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
   const mins = Math.ceil((mid - now) / 60000);
-  $("#mission-reset").textContent = `${todayKey()}・還有 ${Math.floor(mins / 60)} 小時 ${mins % 60} 分鐘換新任務（每人各自完成）`;
+  $("#mission-reset").textContent = `${todayKey()}・還有 ${Math.floor(mins / 60)} 小時 ${mins % 60} 分鐘換新任務（每人各自完成，做到就自動完成）`;
   // 跨日了就重新讀取完成紀錄
   if (state.missionDay && state.missionDay !== todayKey()) { state.missionDay = todayKey(); loadMissionDone(); }
   state.missionDay = todayKey();
@@ -1016,7 +1058,7 @@ function onFurniDown(e) {
     if (!d.moved) return;
     sfx("place");
     if (pet.seatId === d.id) petSyncSeat({ x: d.x, y: d.y });
-    try { await state.backend.updateFurniture(state.roomId, d.id, { x: d.x, y: d.y }); }
+    try { await state.backend.updateFurniture(state.roomId, d.id, { x: d.x, y: d.y }); track("move"); }
     catch (err) { toastErr(err); renderFurniture(); }
   };
 }
@@ -1303,6 +1345,7 @@ async function buyWear(id, btn) {
     toast(`${state.room.petName} 戴上「${w.name}」了！`);
     sfx(have ? "wear" : "buy");
     await optimistic(patch, () => have ? state.backend.setWear(state.roomId, w.slot, id) : state.backend.buyWear(state.roomId, id));
+    track("wear");
   } catch (e) { toastErr(e); }
 }
 
@@ -1796,6 +1839,7 @@ function onPetTap() {
   if (!state.room || editing) return;
   const h = healthOf(state.room).id;
   if (h === "dead") return;
+  track("pet");
   if (pet.mode === "sleep") { petStandUp(); petSay("（被吵醒了）嗯…？"); return; }
   const cv = $("#pet-canvas");
   sfx("pet");
@@ -1907,6 +1951,9 @@ async function endGame({ score, coins, text }) {
   try {
     res = await state.backend.claimGame(state.roomId, { gameId: id, score, coins, myName: state.profile.name });
     gameCoinsToday = res.earnedToday;
+    track("game");
+    track("gcoins", res.coins);
+    if (score) track("score:" + id, score, true);
   } catch (e) { toastErr(e); }
   // 個人最佳（存在這台裝置）
   if (score) {
@@ -1946,6 +1993,7 @@ async function payMachine(info) {
   const p = optimistic({ coins: state.room.coins - info.cost }, () => state.backend.spendCoins(state.roomId, info.cost));
   pendingPay = p;
   p.catch(toastErr);
+  p.then(() => track("machine"), () => {});
   return true;
 }
 

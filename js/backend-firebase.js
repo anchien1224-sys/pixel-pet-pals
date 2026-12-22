@@ -16,7 +16,7 @@ import {
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
   applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward,
-  applySpend, applyPrize, applyCheckin, applyClaimAchievement,
+  applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -145,9 +145,43 @@ export class FirebaseBackend {
     return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
   }
 
+  // 今天完成了哪些任務、每個動作做了幾次：{ done: [任務id], prog: { 動作: 次數 } }
   async getMissionDone(roomId) {
     const snap = await getDoc(doc(this.db, "rooms", roomId, "missionDone", `${todayKey()}_${this.user.uid}`));
-    return snap.exists() ? snap.data().done || [] : [];
+    const d = snap.exists() ? snap.data() : {};
+    return { done: d.done || [], prog: d.prog || {} };
+  }
+
+  // 記錄任務進度：一般動作加 n 次；max = true 是「單場最高分」，只在比較高時才更新
+  async addMissionProgress(roomId, kind, n = 1, max = false) {
+    const uid = this.user.uid, date = todayKey();
+    const ref = doc(this.db, "rooms", roomId, "missionDone", `${date}_${uid}`);
+    if (!max) return setDoc(ref, { uid, date, prog: { [kind]: increment(n) } }, { merge: true });
+    await runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (n > ((snap.exists() && snap.data().prog?.[kind]) || 0)) tx.set(ref, { uid, date, prog: { [kind]: n } }, { merge: true });
+    });
+  }
+
+  // 任務做到了就領獎勵（伺服器上再檢查一次進度）
+  async completeMission(roomId, id) {
+    const uid = this.user.uid, date = todayKey();
+    const m = missionsFor(roomId, date).find((x) => x.id === id);
+    if (!m) throw new Error("今天沒有這個任務");
+    const roomRef = doc(this.db, "rooms", roomId);
+    const mdRef = doc(this.db, "rooms", roomId, "missionDone", `${date}_${uid}`);
+    return runTransaction(this.db, async (tx) => {
+      const room = (await tx.get(roomRef)).data();
+      const md = await tx.get(mdRef);
+      const d = md.exists() ? md.data() : {};
+      const done = d.done || [];
+      if (done.includes(id)) throw new Error("這個任務已經完成了");
+      if (missionProgress(m, d.prog) < m.goal) throw new Error("還沒做到喔！");
+      const { patch, result } = applyMissionReward(room);
+      tx.update(roomRef, patch);
+      tx.set(mdRef, { uid, date, done: [...done, id] }, { merge: true });
+      return result;
+    });
   }
 
   // ---------- 餵食（上傳照片 + 加經驗值）----------

@@ -190,6 +190,9 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .cam-mission .ic, .tag .ic, .chip .ic { width: 16px; height: 16px; vertical-align: -3px; }
 .mission .info { flex: 1; }
 .mission .info small { color: var(--yellow); font-size: 12px; }
+.m-bar { position: relative; height: 14px; margin: 4px 0 2px; background: var(--bg); box-shadow: 0 0 0 2px var(--line); }
+.m-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green, #7cdc8c); }
+.m-bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; line-height: 1; color: var(--text); text-shadow: 1px 1px 0 var(--line); }
 .mission .btn { margin: 0; padding: 8px 10px; font-size: 13px; }
 .mission.done { opacity: .6; }
 .mission.done .info b { text-decoration: line-through; }
