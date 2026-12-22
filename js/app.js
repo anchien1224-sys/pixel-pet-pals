@@ -1055,7 +1055,7 @@ function renderMissions() {
   badge.classList.toggle("hidden", left === 0);
   const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
   const mins = Math.ceil((mid - now) / 60000);
-  $("#mission-reset").textContent = `${todayKey()}・還有 ${Math.floor(mins / 60)} 小時 ${mins % 60} 分鐘換新任務（每人各自完成，做到就自動完成）`;
+  $("#mission-reset").textContent = `${todayKey()}・還有 ${Math.floor(mins / 60)} 小時 ${mins % 60} 分鐘換新任務`;
   // 跨日了就重新讀取完成紀錄
   if (state.missionDay && state.missionDay !== todayKey()) { state.missionDay = todayKey(); loadMissionDone(); loadGameCoins(); }
   state.missionDay = todayKey();
