@@ -166,7 +166,6 @@ export const WEAR = [
   { id: "wizard", name: "魔法帽", slot: "head", price: 0, prize: "gacha", rarity: "rare", ov: 2, rows: [
     ".......KK...",
     "......KMMK..",
-    ".....KMMK...",
     "....KMcMMK..",
     "...KMMMMMMK.",
     "..KMMMcMMMMK",
@@ -207,9 +206,10 @@ export function drawWear(rows, wear, px) {
     let top = rows.findIndex((r) => [6, 7, 8, 9].every((x) => r[x] !== "."));
     if (top < 0) top = 0;
     const h = head.rows.length, w = head.rows[0].length;
-    const y0 = top - (h - head.ov), x0 = 8 - w / 2 + (head.dx || 0);
+    // 太高的帽子會超出畫布上緣 → 整頂往下移到剛好放得下
+    const y0 = Math.max(0, top - (h - head.ov)), x0 = 8 - w / 2 + (head.dx || 0);
     head.rows.forEach((row, y) => [...row].forEach((ch, x) => {
-      if (ch !== "." && y0 + y >= 0) px(x0 + x, y0 + y, PAL[ch]);
+      if (ch !== ".") px(x0 + x, y0 + y, PAL[ch]);
     }));
   }
 }
