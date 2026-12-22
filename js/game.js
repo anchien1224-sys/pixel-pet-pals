@@ -194,11 +194,13 @@ export function randomCode(len = 6) {
 export function furnitureOf(room) { return room.furniture || []; }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const ROOM_X_MIN = -46, ROOM_X_MAX = 146;
 
 // 把位置限制在合理範圍（牆上的東西不能掉到地板）
 export function clampPos(type, x, y) {
   const area = AREA[FURNI_BY_ID[type].layer];
-  return { x: Math.round(clamp(x, 4, 96) * 10) / 10, y: Math.round(clamp(y, area.yMin, area.yMax) * 10) / 10 };
+  // 房間是兩倍寬：0～100 是中間那一格，左右各多 50
+  return { x: Math.round(clamp(x, ROOM_X_MIN, ROOM_X_MAX) * 10) / 10, y: Math.round(clamp(y, area.yMin, area.yMax) * 10) / 10 };
 }
 
 // 購買家具：扣金幣，直接擺進房間。回傳要更新的欄位

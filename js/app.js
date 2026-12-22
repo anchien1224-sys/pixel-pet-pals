@@ -5,7 +5,7 @@ import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
   xpToNext, stageOf, healthOf, missionsFor, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
-  furnitureOf, clampPos as clampPosLocal, ownsDecor, ownsWear,
+  furnitureOf, clampPos as clampPosLocal, ROOM_X_MIN, ROOM_X_MAX, ownsDecor, ownsWear,
   applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies,
 } from "./game.js";
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
@@ -919,6 +919,7 @@ function renderFurniture() {
   if (!state.room) return;
   const u = pixelUnit();
   $("#room-scene").style.setProperty("--u", u + "px");
+  if (!roomCentered) roomCenter();
   const placed = furnitureOf(state.room).filter((f) => f.placed && FURNI_BY_ID[f.type]);
   const ids = new Set(placed.map((f) => f.id));
   for (const [id, el] of furniEls) if (!ids.has(id)) { el.remove(); furniEls.delete(id); }
@@ -958,6 +959,7 @@ function placeFurni(el, type, x, y) {
 function setEditing(on) {
   editing = on;
   $("#room-scene").classList.toggle("editing", on);
+  $("#room-box").classList.toggle("editing", on);
   $("#edit-bar").classList.toggle("hidden", !on);
   if (!on) selectFurni(null);
   else if (!furnitureOf(state.room || {}).some((f) => f.placed)) $("#edit-hint").textContent = "房間還沒有家具，" + (storedFurniture(state.room).length ? "按「倉庫」把收起來的拿出來吧！" : "去商店逛逛吧！");
@@ -988,14 +990,18 @@ function onFurniDown(e) {
   const f = furnitureOf(state.room).find((x) => x.id === id);
   if (!f) return;
   selectFurni(id);
-  const rect = $("#room-scene").getBoundingClientRect();
-  drag = { id, el, type: f.type, rect, startX: e.clientX, startY: e.clientY, x0: f.x, y0: f.y, x: f.x, y: f.y, moved: false };
+  const rect = $("#room-scene").getBoundingClientRect(), view = $("#room-view");
+  drag = { id, el, type: f.type, rect, startX: e.clientX, startY: e.clientY, x0: f.x, y0: f.y, x: f.x, y: f.y, moved: false, sl0: view.scrollLeft };
   el.setPointerCapture(e.pointerId);
   el.classList.add("dragging");
   sfx("pickup");
   el.onpointermove = (ev) => {
     if (pet.seatId === id) petStandUp();
-    const dx = ((ev.clientX - drag.startX) / drag.rect.width) * 100;
+    // 拖到房間框框的左右邊緣，房間會跟著捲過去
+    const vr = view.getBoundingClientRect();
+    if (ev.clientX < vr.left + 36) view.scrollLeft -= 10;
+    else if (ev.clientX > vr.right - 36) view.scrollLeft += 10;
+    const dx = ((ev.clientX - drag.startX + view.scrollLeft - drag.sl0) / drag.rect.width) * 100;
     const dy = ((ev.clientY - drag.startY) / drag.rect.height) * 100;
     if (Math.abs(ev.clientX - drag.startX) + Math.abs(ev.clientY - drag.startY) > 3) drag.moved = true;
     const p = clampPosLocal(drag.type, drag.x0 + dx, drag.y0 + dy);
@@ -1380,6 +1386,7 @@ function petReset() {
   Object.assign(pet, { ...HOME, mode: "idle", seatId: null, until: 0, talking: false, anim: null });
   petPlace(0);
   petSchedule();
+  roomCentered = false;
 }
 
 function petCanAct() {
@@ -1396,7 +1403,8 @@ function petPlace(ms, z) {
   wrap.style.top = pet.y + "%";
   wrap.style.zIndex = z ?? Math.round(pet.y);
   wrap.classList.toggle("face-left", pet.face < 0);
-  wrap.classList.toggle("bubble-left", pet.x > 62);
+  const vw = roomViewPct();
+  wrap.classList.toggle("bubble-left", pet.x > vw.l + (vw.r - vw.l) * 0.62);
   wrap.classList.toggle("sit", pet.mode === "sit");
   wrap.classList.toggle("sleep", pet.mode === "sleep");
   const cv = $("#pet-canvas");
@@ -1405,7 +1413,47 @@ function petPlace(ms, z) {
     cv.classList.add("walk"); cv.classList.remove("bob");
     clearTimeout(pet.walkEnd);
     pet.walkEnd = setTimeout(() => { cv.classList.remove("walk"); if (state.room) renderPet(); }, ms);
+    roomFollowPet();
   }
+}
+
+// ---------------- 房間左右滑動 ----------------
+// 房間框框裡現在看得到的範圍（用家具的座標，0～100 是中間那一格）
+function roomViewPct() {
+  const v = $("#room-view"), sc = $("#room-scene"), w = sc.clientWidth || 1;
+  const l = ((v.scrollLeft - sc.offsetLeft) / w) * 100;
+  return { l, r: l + (v.clientWidth / w) * 100 };
+}
+let roomTouchedAt = 0, roomCentered = false;
+function roomCenter() {
+  const v = $("#room-view"), sc = $("#room-scene");
+  if (!v.clientWidth) return;
+  v.scrollLeft = sc.offsetLeft;
+  roomCentered = true;
+  roomArrows();
+}
+// 寵物走出畫面時，鏡頭跟過去（自己剛滑過就先不動）
+function roomFollowPet() {
+  if (editing || Date.now() - roomTouchedAt < 5000) return;
+  const v = $("#room-view"), vw = roomViewPct(), m = (vw.r - vw.l) * 0.12;
+  if (pet.x > vw.l + m && pet.x < vw.r - m) return;
+  const sc = $("#room-scene");
+  v.scrollTo({ left: sc.offsetLeft + (pet.x / 100) * sc.clientWidth - v.clientWidth / 2, behavior: "smooth" });
+}
+function roomArrows() {
+  const v = $("#room-view"), max = v.scrollWidth - v.clientWidth;
+  $("#room-l").classList.toggle("off", v.scrollLeft < 4);
+  $("#room-r").classList.toggle("off", v.scrollLeft > max - 4);
+  const vw = roomViewPct();
+  $("#pet-wrap").classList.toggle("bubble-left", pet.x > vw.l + (vw.r - vw.l) * 0.62);
+}
+function bindRoomScroll() {
+  const v = $("#room-view");
+  for (const ev of ["pointerdown", "touchstart", "wheel"]) v.addEventListener(ev, () => (roomTouchedAt = Date.now()), { passive: true });
+  v.addEventListener("scroll", roomArrows, { passive: true });
+  const go = (d) => { roomTouchedAt = Date.now(); v.scrollBy({ left: d * v.clientWidth * 0.6, behavior: "smooth" }); };
+  $("#room-l").onclick = () => go(-1);
+  $("#room-r").onclick = () => go(1);
 }
 
 function petWalkTo(x, y, z) {
@@ -1546,7 +1594,7 @@ function petTick() {
   if (seats.length && r < 0.4) return petUse(pick(seats), 20000 + Math.random() * 20000);
   petStandUp(false);
   const egg = stageOf(state.room.level).id === "egg";
-  if (r < 0.55 || egg && r < 0.8) { petWalkTo(12 + Math.random() * 76, 84 + Math.random() * 12); return; }
+  if (r < 0.55 || egg && r < 0.8) { petWalkTo(ROOM_X_MIN + 8 + Math.random() * (ROOM_X_MAX - ROOM_X_MIN - 16), 84 + Math.random() * 12); return; }
   if (!egg && r < 0.88) return petQuirk();
   renderPet();
   if (!egg) petSay(petLine());
@@ -1673,10 +1721,10 @@ function chaseButterfly() {
   const b = document.createElement("div");
   b.className = "butterfly";
   b.append(butterflyCanvas([["#ff8fb1", "#ffd84d"], ["#6fc3ff", "#fff6e6"], ["#ffd84d", "#ff9a3c"]][Math.floor(Math.random() * 3)]));
-  const fromLeft = Math.random() < 0.5;
-  b.style.left = (fromLeft ? -8 : 104) + "%"; b.style.top = 30 + Math.random() * 20 + "%";
+  const fromLeft = Math.random() < 0.5, vw = roomViewPct(), span = vw.r - vw.l;
+  b.style.left = (fromLeft ? vw.l - 8 : vw.r + 4) + "%"; b.style.top = 30 + Math.random() * 20 + "%";
   fx.append(b);
-  const midX = 25 + Math.random() * 50;
+  const midX = vw.l + span * (0.25 + Math.random() * 0.5);
   requestAnimationFrame(() => requestAnimationFrame(() => { b.style.left = midX + "%"; b.style.top = 45 + Math.random() * 15 + "%"; }));
   petSay("蝴蝶！", 1500);
   pet.bfChase = setTimeout(() => {
@@ -1684,7 +1732,7 @@ function chaseButterfly() {
     petGoThen(midX, 88, () => { petAnim("q-hop", 1400); petSay(pick2(["抓不到～", "飛走了！", "等等我！"]), 2000); });
   }, 700);
   pet.bfT = [
-    setTimeout(() => { b.style.left = (fromLeft ? 108 : -10) + "%"; b.style.top = "10%"; }, 4300),
+    setTimeout(() => { b.style.left = (fromLeft ? vw.r + 8 : vw.l - 10) + "%"; b.style.top = "10%"; }, 4300),
     setTimeout(() => b.remove(), 8500),
   ];
 }
@@ -2163,7 +2211,8 @@ function bind() {
   });
   // 點房間空白處取消選取
   $("#room-scene").addEventListener("pointerdown", (e) => { if (editing && !e.target.classList.contains("furni")) selectFurni(null); });
-  addEventListener("resize", () => renderFurniture());
+  addEventListener("resize", () => { roomCentered = false; renderFurniture(); });
+  bindRoomScroll();
 
   $("#btn-timetravel").onclick = async () => {
     const h = await state.backend.timeTravel(state.roomId, 24);

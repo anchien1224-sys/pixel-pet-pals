@@ -85,6 +85,9 @@
       <!-- 寵物 -->
       <div class="view active" id="view-pet">
         <div class="scroll">
+          <!-- 房間是兩倍寬，左右滑動看（#room-scene 是中間那一格，座標 0～100% 跟以前一樣；兩邊各多出 50%） -->
+          <div class="room-box" id="room-box">
+          <div class="room-view" id="room-view"><div class="room-world">
           <div class="room-scene" id="room-scene">
             <div class="wall-bg" id="wall-bg"></div>
             <div class="floor-bg" id="floor-bg"></div>
@@ -97,7 +100,11 @@
             </div>
             <div class="holiday hidden" id="holiday-deco"><div class="hd-flags" id="hd-flags"></div><span class="hd-banner" id="hd-banner"></span></div>
             <div class="fx-layer" id="fx-layer"></div>
+          </div>
+          </div></div>
             <button class="scene-btn" id="btn-edit"><i class="ic ic-sofa"></i> 擺放</button>
+            <button class="room-arrow l" id="room-l" aria-label="往左看">◀</button>
+            <button class="room-arrow r" id="room-r" aria-label="往右看">▶</button>
           </div>
           <div class="edit-bar hidden" id="edit-bar">
             <span class="edit-hint" id="edit-hint">拖曳家具來移動位置</span>
