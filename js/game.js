@@ -8,6 +8,7 @@ import { WEAR, WEAR_BY_ID } from "./wear.js";
 // ============================================================
 
 export const MAX_MEMBERS = 6;          // 我 + 最多 5 位好友
+export const MAX_ROOMS = 5;            // 一個人最多同時待在幾個房間
 export const FEED_XP = 10;             // 每張照片的經驗值
 export const MISSION_BONUS_XP = 5;     // 完成一個任務的經驗值
 export const MISSION_COINS = 10;       // 完成一個任務的金幣

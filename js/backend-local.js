@@ -3,11 +3,47 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, MAX_MEMBERS,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
 const HOUR = 3600 * 1000;
+
+// 試玩用的「好友房間」：用這些代碼加入，就能試多個房間切換。FULL66 是坐滿的房間，用來試加不進去的情況
+const photo = (bg, rows, colors) => {
+  const px = rows.flatMap((row, y) => [...row].map((c, x) => (colors[c] ? `<rect x="${x + 2}" y="${y + 2}" width="1" height="1" fill="${colors[c]}"/>` : ""))).join("");
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" shape-rendering="crispEdges"><rect width="12" height="12" fill="${bg}"/>${px}</svg>`);
+};
+const CAKE = ["...r....", "...w....", ".wwwwww.", ".pppppp.", ".wwwwww.", ".pppppp.", "gggggggg"];
+const TEA = ["....s...", "...s....", ".cccccc.", ".cbbbbc.", ".cbbbbc.", ".ckkkkc.", "..cccc.."];
+const FOOD = { r: "#ff5d73", w: "#fff6e6", p: "#ff8fb1", g: "#6fc3ff", s: "#6fc3ff", c: "#dfe8f5", b: "#c98a4b", k: "#3a2a20" };
+const DEMO_ROOMS = {
+  CAFE77: {
+    petName: "黑糖", species: "shiba", level: 6, xp: 40, coins: 180, fedHoursAgo: 2, friends: ["小美", "阿凱"], wear: { head: "santa" }, wall: "wall-wood", floor: "floor-tatami",
+    furniture: [["sofa", 22], ["xmastree", 84], ["painting", 60], ["plant", -20], ["bookshelf", 125]], post: ["下午茶時間！", photo("#4a3f78", TEA, FOOD)],
+  },
+  SUNNY8: {
+    petName: "抹茶凍", species: "slime", level: 4, xp: 10, coins: 65, fedHoursAgo: 80, friends: ["大雄"], wear: { head: "sprout" }, wall: "wall-mint", floor: "floor-grass",
+    furniture: [["beanbag", 24], ["cactus", 80], ["clock", 62]], post: ["今天是我生日", photo("#3f8f7f", CAKE, FOOD)],
+  },
+  FULL66: { petName: "擠擠", species: "rat", level: 2, xp: 0, coins: 20, fedHoursAgo: 5, friends: ["一一", "二二", "三三", "四四", "五五", "六六"], furniture: [] },
+};
+export const DEMO_CODES = Object.keys(DEMO_ROOMS);
+
+function makeDemoRoom(code, now = Date.now()) {
+  const d = DEMO_ROOMS[code], uids = d.friends.map((_, i) => `${code}-${i}`), born = now - 9 * 24 * HOUR;
+  const room = {
+    ...newRoomData({ petName: d.petName, uid: uids[0], name: d.friends[0], species: d.species, now: born }),
+    level: d.level, xp: d.xp, coins: d.coins, lastFedAt: now - d.fedHoursAgo * HOUR, lastFedBy: uids[0], totalFeeds: 12, members: uids,
+    memberInfo: Object.fromEntries(uids.map((u, i) => [u, { name: d.friends[i], joinedAt: born, feeds: i ? 3 : 9 }])),
+  };
+  if (d.wear) Object.assign(room, { wear: d.wear, wearOwned: Object.values(d.wear) });
+  if (d.wall) Object.assign(room, { wall: d.wall, floor: d.floor, decorOwned: [d.wall, d.floor] });
+  // 借用「買家具」來擺，位置才會合理
+  for (const [type, x] of d.furniture) room.furniture = applyPrize(room, { kind: "furni", id: type }, { uid: uids[0], id: randomCode(8), x, now: born }).patch.furniture;
+  const posts = d.post ? [{ id: "demo-" + code, uid: uids[0], name: d.friends[0], caption: d.post[0], missionId: "", imageUrl: d.post[1], createdAt: room.lastFedAt, likes: uids.slice(1), commentCount: 0 }] : [];
+  return { room, posts };
+}
 
 export class LocalBackend {
   constructor() {
@@ -40,28 +76,53 @@ export class LocalBackend {
     const code = randomCode();
     this.data.rooms[code] = newRoomData({ petName, uid: this.user.uid, name: myName, species });
     this.data.posts[code] = [];
-    await this.saveProfile({ roomId: code, name: myName });
+    await this.saveProfile({ roomId: code, rooms: this._roomsWith(code), name: myName });
     return code;
   }
-  async joinRoom() { throw new Error("試玩模式不能加入好友房間，請先設定 Firebase"); }
-  async leaveRoom() { await this.saveProfile({ roomId: null }); }
+  async joinRoom(code, myName) {
+    code = code.trim().toUpperCase();
+    if (!this.data.rooms[code]) {
+      if (!DEMO_ROOMS[code]) throw new Error(`找不到這個房間代碼（試玩版可以用 ${DEMO_CODES.join("、")}）`);
+      const { room, posts } = makeDemoRoom(code);
+      this.data.rooms[code] = room; this.data.posts[code] = posts;
+    }
+    const r = this.data.rooms[code], uid = this.user.uid;
+    if (!r.members.includes(uid)) {
+      if (r.members.length >= MAX_MEMBERS) throw new Error(`房間已經滿了（最多 ${MAX_MEMBERS} 人）`);
+      const feeds = r.memberInfo[uid]?.feeds; // 以前待過的話，餵食次數接著算
+      r.members = [...r.members, uid];
+      r.memberInfo = { ...r.memberInfo, [uid]: { name: myName, joinedAt: Date.now(), ...(feeds ? { feeds } : {}) } };
+    }
+    await this.saveProfile({ roomId: code, rooms: this._roomsWith(code), name: myName });
+    return code;
+  }
+  async leaveRoom(roomId, nextId = null) {
+    await this.removeMember(roomId, this.user.uid);
+    await this.forgetRoom(roomId, nextId);
+  }
+
+  // 我的房間清單：rooms 是全部，roomId 是現在看的那個
+  _roomsWith(id) { return [...new Set([...(this.data.profile?.rooms || []), id])]; }
+  async openRoom(roomId) { await this.saveProfile({ roomId, rooms: this._roomsWith(roomId) }); }
+  async forgetRoom(roomId, nextId = null) { await this.saveProfile({ roomId: nextId, rooms: (this.data.profile?.rooms || []).filter((x) => x !== roomId) }); }
+  async peekRooms(ids) { return ids.map((id) => ({ id, room: this.data.rooms[id] ? { id, ...this.data.rooms[id] } : null, fresh: true })); }
   async removeMember(roomId, uid) {
     const r = this.data.rooms[roomId];
     r.members = r.members.filter((x) => x !== uid);
-    const { [uid]: _gone, ...rest } = r.memberInfo;
-    r.memberInfo = rest;
+    const { [uid]: gone, ...rest } = r.memberInfo;
+    r.memberInfo = gone?.feeds ? { ...rest, [uid]: { feeds: gone.feeds } } : rest; // 只留餵食次數，加回來時接著算
     this._save();
   }
   async updateRoom(roomId, patch) { Object.assign(this.data.rooms[roomId], patch); this._save(); }
-  async setMyName(roomId, name) {
+  async setMyName(roomIds, name) {
     this.data.profile.name = name;
-    if (roomId) this.data.rooms[roomId].memberInfo[this.user.uid].name = name;
+    for (const id of roomIds) this.data.rooms[id].memberInfo[this.user.uid].name = name;
     this._save();
   }
-  async setMyAvatar(roomId, avatar) {
+  async setMyAvatar(roomIds, avatar) {
     this.data.profile = { ...this.data.profile, avatar: avatar || null };
-    if (roomId) {
-      const info = this.data.rooms[roomId].memberInfo;
+    for (const id of roomIds) {
+      const info = this.data.rooms[id].memberInfo;
       const { avatar: _old, ...rest } = info[this.user.uid];
       info[this.user.uid] = avatar ? { ...rest, avatar } : rest;
     }
@@ -72,22 +133,23 @@ export class LocalBackend {
   watchPosts(roomId, cb) { return this._watch(() => cb([...(this.data.posts[roomId] || [])].sort((a, b) => b.createdAt - a.createdAt))); }
   watchComments(roomId, postId, cb) { return this._watch(() => cb(this.data.comments[postId] || [])); }
 
-  _md() {
-    const d = this.data.missionDone[todayKey()];
-    // 舊版存的是陣列（拍照任務），換新任務後重新開始
-    if (!d || Array.isArray(d)) this.data.missionDone = { [todayKey()]: { done: [], prog: {} } };
-    return this.data.missionDone[todayKey()];
+  // 每個房間、每天各算各的（只留今天的）
+  _today(field, roomId, init) {
+    const day = todayKey(), key = `${day}_${roomId}`;
+    const all = this.data[field] = Object.fromEntries(Object.entries(this.data[field] || {}).filter(([k]) => k.startsWith(day + "_")));
+    return (all[key] ??= init);
   }
-  async getMissionDone() { const d = this._md(); return { done: [...d.done], prog: { ...d.prog } }; }
+  _md(roomId) { return this._today("missionDone", roomId, { done: [], prog: {} }); }
+  async getMissionDone(roomId) { const d = this._md(roomId); return { done: [...d.done], prog: { ...d.prog } }; }
   async addMissionProgress(roomId, kind, n = 1, max = false) {
-    const d = this._md();
+    const d = this._md(roomId);
     d.prog[kind] = max ? Math.max(d.prog[kind] || 0, n) : (d.prog[kind] || 0) + n;
     this._save();
   }
   async completeMission(roomId, id) {
     const m = missionsFor(roomId, todayKey()).find((x) => x.id === id);
     if (!m) throw new Error("今天沒有這個任務");
-    const d = this._md();
+    const d = this._md(roomId);
     if (d.done.includes(id)) throw new Error("這個任務已經完成了");
     if (missionProgress(m, d.prog) < m.goal) throw new Error("還沒做到喔！");
     const room = this.data.rooms[roomId];
@@ -156,12 +218,12 @@ export class LocalBackend {
     return result;
   }
 
-  async getGameCoins() { return (this.data.gameCoins || {})[todayKey()] || 0; }
+  async getGameCoins(roomId) { return this._today("gameCoins", roomId, 0); }
   async claimGame(roomId, { gameId, score, coins, myName }) {
     const room = this.data.rooms[roomId];
-    const { patch, earned, result } = applyGameReward(room, await this.getGameCoins(), { gameId, score, coins, uid: this.user.uid, name: myName });
+    const { patch, earned, result } = applyGameReward(room, await this.getGameCoins(roomId), { gameId, score, coins, uid: this.user.uid, name: myName });
     Object.assign(room, patch);
-    this.data.gameCoins = { [todayKey()]: earned };
+    this.data.gameCoins[`${todayKey()}_${roomId}`] = earned;
     this._save();
     return result;
   }

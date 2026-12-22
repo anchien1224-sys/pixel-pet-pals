@@ -6,7 +6,7 @@ import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
   xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
   furnitureOf, clampPos as clampPosLocal, ROOM_X_MIN, ROOM_X_MAX, ownsDecor, ownsWear,
-  applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies,
+  applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies, MAX_ROOMS,
 } from "./game.js";
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
 import { WALLS, FLOORS, DECOR, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
@@ -53,7 +53,8 @@ function ask(text, yes = "確定") {
 const state = {
   backend: null, user: null, profile: null, roomId: null, room: null,
   posts: [], mission: { done: [], prog: {} }, unsub: [], pendingPhoto: null, pendingMission: "",
-  commentUnsub: new Map(), joinCode: "", lastSeenPost: Number(store("pp_lastSeen") || 0), setupSpecies: "mochi",
+  commentUnsub: new Map(), joinCode: "", lastSeenPost: 0, setupSpecies: "mochi",
+  adding: false, // 正在「加入其他房間」的畫面（原本的房間還開著）
 };
 
 // ---------------- 啟動 ----------------
@@ -68,6 +69,15 @@ async function boot() {
     if (e !== "demo") console.error(e);
     const { LocalBackend } = await import("./backend-local.js");
     state.backend = new LocalBackend();
+    // 試玩版：把可以試著加入的房間代碼列出來，點一下就填好
+    const { DEMO_CODES } = await import("./backend-local.js");
+    $("#demo-codes").classList.remove("hidden");
+    DEMO_CODES.forEach((code) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = code;
+      b.onclick = () => { $("#setup-code").value = code; };
+      $("#demo-codes .chips").append(b);
+    });
   }
   const demo = state.backend.mode === "local";
   $("#demo-hint").classList.toggle("hidden", !demo);
@@ -104,18 +114,28 @@ async function onAuthChanged(user) {
     state.profile = (await state.backend.getProfile()) || {};
     if (!state.profile.name) state.profile.name = user.name || "玩家" + user.uid.slice(0, 4);
     $("#setup-name").value = state.profile.name;
-    if (state.profile.roomId) enterRoom(state.profile.roomId);
-    else show("screen-setup");
-  } catch (e) { toastErr(e); show("screen-setup"); }
+    // 以前只記一個房間（roomId），沒有清單的人就從那一個開始
+    const ids = state.profile.rooms ||= [];
+    const cur = state.profile.roomId || ids[0];
+    if (!cur) return showSetup();
+    if (!ids.includes(cur)) { ids.push(cur); state.backend.openRoom(cur).catch(() => {}); }
+    enterRoom(cur);
+  } catch (e) { toastErr(e); showSetup(); }
 }
 
 function cleanup() {
+  flushMissions(); // 還沒存的任務進度要存到「現在這個」房間，不能帶去下一個
+  enterSeq++;
   closeCamera();
   state.unsub.forEach((f) => f && f());
   state.unsub = [];
   state.commentUnsub.forEach((f) => f());
   state.commentUnsub.clear();
-  state.room = null; state.roomId = null; state.posts = [];
+  state.room = null; state.roomId = null; state.posts = []; serverRoom = null;
+  state.mission = { done: [], prog: {} }; gameCoinsToday = 0;
+  state.adding = false;
+  $("#feed-dot").classList.add("hidden");
+  $$(".modal.open").forEach((m) => m.id !== "modal-ask" && m.classList.remove("open"));
   for (const el of [$("#set-pet"), $("#set-name")]) { el.value = ""; delete el.dataset.from; }
   $("#feed-list").innerHTML = "";
   postEls.clear();
@@ -155,53 +175,169 @@ function switchScreen(id) {
 }
 
 // ---------------- 房間 ----------------
+let enterSeq = 0; // 每次換房間就 +1，上一個房間晚到的資料才不會畫到新房間
 function enterRoom(roomId) {
   cleanup();
+  const seq = enterSeq, here = () => seq === enterSeq;
   state.roomId = roomId;
+  state.lastSeenPost = Number(store("pp_lastSeen_" + roomId) || store("pp_lastSeen") || 0);
   show("screen-loading");
-  const onErr = (e) => { toastErr(e); };
-  state.unsub.push(state.backend.watchRoom(roomId, (room) => {
-    if (!room || !room.members.includes(state.user.uid)) {
-      // 房間不見了或被移出
-      state.backend.saveProfile({ roomId: null }).catch(() => {});
-      cleanup();
-      toast("找不到房間，請重新建立或加入");
-      return show("screen-setup");
-    }
+  const onErr = (e) => { if (here()) toastErr(e); };
+  const off = state.backend.watchRoom(roomId, (room) => {
+    if (!here()) return;
+    if (!room || !room.members.includes(state.user.uid)) return void roomGone(roomId, here);
     const prev = state.room;
     state.room = room; serverRoom = room;
     // 記下我是不是訪客，好友列表才分得出重複加入的帳號
     const me = room.memberInfo?.[state.user.uid];
     if (state.backend.setMyGuest && me && me.guest !== !!state.user.isAnon) state.backend.setMyGuest(roomId, !!state.user.isAnon).catch(() => {});
-    if (!$("#screen-main").classList.contains("active")) show("screen-main");
+    if (!state.adding && !$("#screen-main").classList.contains("active")) show("screen-main");
     renderRoom(prev);
-    if (!prev) { maybeAskCheckin(); maybeSwitchRoom(); }
-  }, (e) => { onErr(e); show("screen-setup"); }));
-  state.unsub.push(state.backend.watchPosts(roomId, (posts) => { state.posts = posts; renderFeed(); }, onErr));
+    if (!prev) { maybeAskCheckin(); maybeSwitchRoom(); checkOtherRooms(); }
+  }, (e) => { if (here()) { onErr(e); showSetup(); } });
+  if (!here()) return off(); // 一打開就發現房間不見、已經換去別間了
+  state.unsub.push(off);
+  state.unsub.push(state.backend.watchPosts(roomId, (posts) => { if (here()) { state.posts = posts; renderFeed(); } }, onErr));
   loadMissionDone();
   loadGameCoins();
 }
 
-// 已經在某個房間的人點了別人的邀請連結：問要不要換過去
+// 房間不見了，或我被移出了：從清單拿掉，改看下一個房間
+async function roomGone(roomId, here) {
+  // 手機裡可能存著「我已離開」的舊資料，先跟伺服器確認；其實還在的話，畫面會自己更新
+  const [{ room, fresh }] = await state.backend.peekRooms([roomId]);
+  if (!here() || room?.members.includes(state.user.uid)) return;
+  if (!fresh) { toast("網路不穩，請稍後再試"); return showSetup(); }
+  const next = dropRoom(roomId);
+  state.backend.forgetRoom(roomId, next).catch(() => {});
+  toast(next ? `已經不在房間 ${roomId} 了，先帶你到另一個房間` : "找不到房間，請重新建立或加入");
+  if (next) enterRoom(next); else { cleanup(); showSetup(); }
+}
+
+// ---------------- 多個房間 ----------------
+// state.profile.rooms 是我待著的所有房間；現在看的是 state.roomId
+const myRooms = () => state.profile?.rooms || [];
+// 現在的房間排第一個（改暱稱、頭像時每個房間都要改）
+const myRoomsHereFirst = () => [state.roomId, ...myRooms().filter((id) => id !== state.roomId)];
+
+function dropRoom(roomId) {
+  state.profile.rooms = myRooms().filter((id) => id !== roomId);
+  return state.profile.roomId = state.profile.rooms[0] || null;
+}
+
+function switchRoom(roomId) {
+  $("#modal-rooms").classList.remove("open");
+  if (roomId === state.roomId) return;
+  state.profile.roomId = roomId;
+  state.backend.openRoom(roomId).catch(() => {});
+  switchView("view-pet");
+  enterRoom(roomId);
+}
+
+// 加入或建立好了：記進清單、進去
+async function arrive(roomId) {
+  if (!myRooms().includes(roomId)) state.profile.rooms = [...myRooms(), roomId];
+  state.profile.roomId = roomId;
+  if (state.profile.avatar) await state.backend.setMyAvatar([roomId], state.profile.avatar).catch(() => {});
+  switchView("view-pet");
+  enterRoom(roomId);
+}
+
+function checkRoomLimit() {
+  if (myRooms().length >= MAX_ROOMS) throw new Error(`最多同時待在 ${MAX_ROOMS} 個房間，要先離開一個才能再加入`);
+}
+
+// 建立 / 加入房間的畫面。已經有房間的人從清單進來時，可以按「返回」
+function showSetup(adding = false) {
+  state.adding = adding;
+  $("#setup-title").textContent = adding ? "加入其他房間" : "歡迎！";
+  $("#setup-back").classList.toggle("hidden", !adding);
+  $("#setup-logout").classList.toggle("hidden", adding);
+  $("#setup-name-panel").classList.toggle("hidden", adding); // 每個房間用同一個暱稱，不用再填
+  $("#setup-create-panel")[adding ? "before" : "after"]($("#setup-join-panel")); // 已經有房間的人多半是要輸入代碼，放上面
+  if (adding) { $("#setup-name").value = state.profile.name; $("#setup-pet").value = $("#setup-code").value = ""; }
+  show("screen-setup");
+  $("#screen-setup .scroll").scrollTop = 0;
+}
+function closeSetup() { state.adding = false; show("screen-main"); }
+
+async function openRooms() {
+  $("#modal-rooms").classList.add("open");
+  renderRooms([{ id: state.roomId, room: state.room }]);
+  const infos = await loadRooms();
+  if ($("#modal-rooms").classList.contains("open")) renderRooms(infos);
+}
+
+// 讀每個房間的現況；已經不在裡面的順便從清單拿掉
+async function loadRooms() {
+  const seq = enterSeq, others = myRooms().filter((id) => id !== state.roomId);
+  const infos = await state.backend.peekRooms(others);
+  if (seq !== enterSeq) return [];
+  const gone = infos.filter((x) => x.fresh && !x.room?.members.includes(state.user.uid)).map((x) => x.id);
+  gone.forEach((id) => state.backend.forgetRoom(id, state.roomId).catch(() => {}));
+  state.profile.rooms = myRooms().filter((id) => !gone.includes(id));
+  const ok = infos.filter((x) => !gone.includes(x.id));
+  // 別的房間有寵物快不行了，上面的房間名字旁邊亮紅點
+  $("#rooms-dot").classList.toggle("hidden", !ok.some((x) => x.room && ["weak", "dead"].includes(healthOf(x.room).id)));
+  return ok;
+}
+const checkOtherRooms = () => loadRooms().catch(() => {});
+
+function renderRooms(infos) {
+  const byId = { ...Object.fromEntries(infos.map((x) => [x.id, x.room])), [state.roomId]: state.room };
+  const list = $("#rooms-list");
+  list.innerHTML = "";
+  $("#rooms-count").textContent = `${myRooms().length} / ${MAX_ROOMS}`;
+  myRooms().forEach((id) => {
+    const r = byId[id], here = id === state.roomId;
+    const el = document.createElement("button");
+    el.className = "room-row" + (here ? " here" : "");
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 64;
+    const info = document.createElement("span"), name = document.createElement("b"), sub = document.createElement("small"), go = document.createElement("em");
+    if (r) {
+      const h = healthOf(r);
+      drawSprite(cv, h.id === "dead" ? "dead" : stageOf(r.level).id, { weak: h.id === "weak", species: r.species, wear: r.wear });
+      name.textContent = `${r.petName} Lv.${r.level}`;
+      sub.textContent = `${h.label}・${r.members.length} 人`;
+      sub.className = h.id === "dead" ? "health-dead" : ["weak", "hungry"].includes(h.id) ? "health-weak" : "health-good";
+    } else {
+      name.textContent = `房間 ${id}`;
+      sub.textContent = id in byId ? "現在讀不到，等一下再試" : "讀取中…";
+    }
+    go.textContent = here ? "目前在這" : "切換";
+    info.append(name, sub);
+    el.append(cv, info, go);
+    el.onclick = () => switchRoom(id);
+    list.append(el);
+  });
+  const full = myRooms().length >= MAX_ROOMS;
+  $("#btn-rooms-add").disabled = full;
+  $("#rooms-tip").textContent = full ? `已經到 ${MAX_ROOMS} 個房間的上限，離開一個才能再加入。` : "每個房間的寵物、金幣、任務都是分開算的。";
+}
+
+// 已經有房間的人點了別人的邀請連結：問要不要加入（原本的房間會留著）
 async function maybeSwitchRoom() {
-  const code = state.joinCode, oldId = state.roomId, uid = state.user.uid;
+  const code = state.joinCode, oldId = state.roomId;
   if (!code) return;
   state.joinCode = "";
   history.replaceState(history.state, "", location.pathname);
   if (code === oldId) return;
-  if (!(await ask(`要離開現在的房間（代碼 ${oldId}），改加入房間 ${code} 嗎？原本的房間之後可以用代碼再加回去。`, "換房間"))) return;
-  if (state.roomId !== oldId) return;
+  if (myRooms().includes(code)) return switchRoom(code);
   try {
-    // 先確定新房間加得進去，才離開舊的
-    const id = await state.backend.joinRoom(code, state.profile.name);
-    if (state.profile.avatar) await state.backend.setMyAvatar(id, state.profile.avatar).catch(() => {});
-    enterRoom(id);
-    await state.backend.removeMember(oldId, uid);
+    checkRoomLimit();
+    if (!(await ask(`要加入房間 ${code} 嗎？原本的房間會留著，點左上角的寵物名字就能切換。`, "加入"))) return;
+    if (state.roomId !== oldId) return;
+    await arrive(await state.backend.joinRoom(code, state.profile.name));
   } catch (e) { toastErr(e); }
 }
 
 async function loadMissionDone() {
-  try { state.mission = await state.backend.getMissionDone(state.roomId); } catch { state.mission = { done: [], prog: {} }; }
+  const roomId = state.roomId;
+  let d;
+  try { d = await state.backend.getMissionDone(roomId); } catch { d = { done: [], prog: {} }; }
+  if (state.roomId !== roomId) return;
+  state.mission = d;
   renderMissions();
   checkMissions();
 }
@@ -218,14 +354,17 @@ function track(kind, n = 1, max = false) {
   prog[kind] = max ? Math.max(prog[kind] || 0, n) : (prog[kind] || 0) + n;
   // 今天的任務裡沒有這個動作就不用存
   if (!missionsFor(state.roomId, todayKey()).some((m) => m.kind === kind)) return;
-  if (max) { missionQueue = missionQueue.then(() => state.backend.addMissionProgress(state.roomId, kind, n, true)).catch(() => {}); checkMissions(); return; }
+  const roomId = state.roomId;
+  if (max) { missionQueue = missionQueue.then(() => state.backend.addMissionProgress(roomId, kind, n, true)).catch(() => {}); checkMissions(); return; }
   missionBuf[kind] = (missionBuf[kind] || 0) + n;
   clearTimeout(missionFlushT);
   missionFlushT = setTimeout(flushMissions, 800);
   renderMissions();
 }
 function flushMissions() {
+  clearTimeout(missionFlushT);
   const roomId = state.roomId;
+  if (!roomId) return;
   for (const [kind, n] of Object.entries(missionBuf)) {
     delete missionBuf[kind];
     missionQueue = missionQueue.then(() => state.backend.addMissionProgress(roomId, kind, n)).catch(() => {});
@@ -237,9 +376,10 @@ function checkMissions() {
   if (!state.roomId) return;
   const roomId = state.roomId;
   for (const m of missionsFor(roomId, todayKey())) {
-    if (state.mission.done.includes(m.id) || missionClaiming.has(m.id)) continue;
+    const claimKey = roomId + "/" + m.id;
+    if (state.mission.done.includes(m.id) || missionClaiming.has(claimKey)) continue;
     if (missionProgress(m, state.mission.prog) < m.goal) continue;
-    missionClaiming.add(m.id);
+    missionClaiming.add(claimKey);
     missionQueue = missionQueue.then(async () => {
       try {
         const res = await state.backend.completeMission(roomId, m.id);
@@ -248,8 +388,8 @@ function checkMissions() {
         sfx("coin");
         toast(`任務完成「${m.text}」！+${res.coins} 金幣　+${res.gained} XP`);
         if (res.leveledUp) setTimeout(() => showLevelUp(res), 1500);
-      } catch (e) { if (!/已經完成/.test(e.message)) console.warn(e); else state.mission.done = [...state.mission.done, m.id]; }
-      finally { missionClaiming.delete(m.id); renderMissions(); }
+      } catch (e) { if (!/已經完成/.test(e.message)) console.warn(e); else if (state.roomId === roomId) state.mission.done = [...state.mission.done, m.id]; }
+      finally { missionClaiming.delete(claimKey); renderMissions(); }
     });
   }
   renderMissions();
@@ -267,12 +407,12 @@ function goMission(m) {
 // 萬一伺服器拒絕了，就換回伺服器上的樣子
 let serverRoom = null;
 async function optimistic(patch, send) {
-  const prev = state.room;
+  const prev = state.room, roomId = state.roomId;
   state.room = { ...prev, ...patch };
   renderRoom(prev);
   try { await send(); }
   catch (e) {
-    if (serverRoom && state.room !== serverRoom) { const cur = state.room; state.room = serverRoom; renderRoom(cur); }
+    if (state.roomId === roomId && serverRoom && state.room !== serverRoom) { const cur = state.room; state.room = serverRoom; renderRoom(cur); }
     throw e;
   }
 }
@@ -480,8 +620,8 @@ async function onAvatarChosen(file) {
   try {
     const pic = await makeAvatar(file);
     state.profile.avatar = pic;
-    if (state.room) await optimistic(withMyAvatar(pic), () => state.backend.setMyAvatar(state.roomId, pic));
-    else await state.backend.setMyAvatar(null, pic);
+    if (state.room) await optimistic(withMyAvatar(pic), () => state.backend.setMyAvatar(myRoomsHereFirst(), pic));
+    else await state.backend.setMyAvatar([], pic);
     refreshAvatars();
     toast("頭像換好了！");
   } catch (e) { toastErr(e); }
@@ -722,7 +862,7 @@ function renderFeed() {
 
 function markFeedSeen() {
   state.lastSeenPost = state.posts[0]?.createdAt || state.lastSeenPost;
-  store("pp_lastSeen", state.lastSeenPost);
+  store("pp_lastSeen_" + state.roomId, state.lastSeenPost);
   $("#feed-dot").classList.add("hidden");
 }
 
@@ -876,7 +1016,7 @@ async function doCheckin(btn) {
 // 每天第一次進房間、還沒簽到，就跳出簽到視窗（每支手機每天只跳一次）
 function maybeAskCheckin() {
   if (!state.room || checkinStatus(state.room, state.user.uid).done) return;
-  const k = "pp_ck_ask_" + state.user.uid;
+  const k = `pp_ck_ask_${state.user.uid}_${state.roomId}`; // 每個房間各自簽到
   if (store(k) === todayKey()) return;
   store(k, todayKey());
   fillCheckin($("#checkin-modal-box"), true);
@@ -1916,7 +2056,11 @@ const COLLECTION = { claw: CLAW_PRIZES, gacha: GACHA_PRIZES };
 let gameRun = null, gameId = null, gameCoinsToday = 0;
 
 async function loadGameCoins() {
-  try { gameCoinsToday = await state.backend.getGameCoins(state.roomId); } catch { gameCoinsToday = 0; }
+  const roomId = state.roomId;
+  let n = 0;
+  try { n = await state.backend.getGameCoins(roomId); } catch {}
+  if (state.roomId !== roomId) return;
+  gameCoinsToday = n;
   renderGames();
 }
 
@@ -2182,11 +2326,13 @@ function bindBackButton() {
     [open("#modal-level"), shut("#modal-level")],
     [open("#modal-checkin"), shut("#modal-checkin")],
     [open("#modal-storage"), shut("#modal-storage")],
+    [open("#modal-rooms"), shut("#modal-rooms")],
     [open("#modal-feed"), shut("#modal-feed")],
     [open("#cam"), closeCamera],
     [open("#game-result"), closeGame],
     [open("#game-overlay"), () => $("#btn-game-close").click()],
     [() => editing, () => setEditing(false)],
+    [() => state.adding, closeSetup],
   ];
   const top = () => layers.find(([isOpen]) => isOpen());
   let leaving = false; // 正在自己退回上一頁
@@ -2202,7 +2348,7 @@ function bindBackButton() {
     sync();
   });
   const watch = new MutationObserver(sync);
-  $$(".modal, #cam, #game-overlay, #game-result, #room-scene").forEach((el) => watch.observe(el, { attributes: true, attributeFilter: ["class"] }));
+  $$(".modal, #cam, #game-overlay, #game-result, #room-scene, #screen-setup").forEach((el) => watch.observe(el, { attributes: true, attributeFilter: ["class"] }));
 }
 
 // ---------------- 按鈕綁定 ----------------
@@ -2219,22 +2365,27 @@ function bind() {
     state.profile.name = n;
     return n;
   };
+  $("#btn-rooms").onclick = openRooms;
+  $("#btn-rooms2").onclick = openRooms;
+  $("#btn-rooms-close").onclick = () => $("#modal-rooms").classList.remove("open");
+  $("#modal-rooms").addEventListener("click", (e) => { if (e.target.id === "modal-rooms") e.currentTarget.classList.remove("open"); });
+  $("#btn-rooms-add").onclick = () => { $("#modal-rooms").classList.remove("open"); showSetup(true); };
+  $("#setup-back").onclick = closeSetup;
   $("#btn-create").onclick = (e) => run(e.target, async () => {
+    checkRoomLimit();
     const name = myName();
     const petName = $("#setup-pet").value.trim();
     if (!petName) throw new Error("幫寵物取個名字吧");
-    const id = await state.backend.createRoom(petName, name, state.setupSpecies);
-    if (state.profile.avatar) await state.backend.setMyAvatar(id, state.profile.avatar).catch(() => {});
-    enterRoom(id);
+    await arrive(await state.backend.createRoom(petName, name, state.setupSpecies));
   });
   $("#btn-join").onclick = (e) => run(e.target, async () => {
     const name = myName();
     const code = $("#setup-code").value.trim().toUpperCase();
     if (code.length !== 6) throw new Error("房間代碼是 6 碼喔");
-    const id = await state.backend.joinRoom(code, name);
-    if (state.profile.avatar) await state.backend.setMyAvatar(id, state.profile.avatar).catch(() => {});
-    enterRoom(id);
-    history.replaceState(null, "", location.pathname);
+    if (myRooms().includes(code)) { toast("你已經在這個房間裡了"); return code === state.roomId ? closeSetup() : switchRoom(code); }
+    checkRoomLimit();
+    await arrive(await state.backend.joinRoom(code, name));
+    history.replaceState(history.state, "", location.pathname);
   });
 
   $$(".tab").forEach((t) => (t.onclick = () => switchView(t.dataset.view)));
@@ -2286,7 +2437,7 @@ function bind() {
     const n = $("#set-name").value.trim();
     if (!n) throw new Error("暱稱不能是空的");
     state.profile.name = n;
-    await state.backend.setMyName(state.roomId, n);
+    await state.backend.setMyName(myRoomsHereFirst(), n);
     toast("暱稱已更新");
   });
   $("#btn-link-google").onclick = (e) => run(e.target, async () => {
@@ -2299,16 +2450,19 @@ function bind() {
   $("#avatar-input").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; onAvatarChosen(f); };
   $("#btn-avatar-del").onclick = (e) => run(e.target, async () => {
     state.profile.avatar = null;
-    await optimistic(withMyAvatar(null), () => state.backend.setMyAvatar(state.roomId, null));
+    await optimistic(withMyAvatar(null), () => state.backend.setMyAvatar(myRoomsHereFirst(), null));
     refreshAvatars();
     toast("頭像拿掉了");
   });
   $("#btn-leave").onclick = (e) => run(e.target, async () => {
-    if (!(await ask("確定要離開這個房間嗎？之後可以用代碼再加回來。", "離開"))) return;
     const id = state.roomId;
+    if (!(await ask(`確定要離開「${state.room.petName}」的房間（代碼 ${id}）嗎？之後可以用代碼再加回來。`, "離開"))) return;
+    if (state.roomId !== id) return;
+    const next = dropRoom(id);
     cleanup();
-    await state.backend.leaveRoom(id);
-    show("screen-setup");
+    try { await state.backend.leaveRoom(id, next); }
+    catch (err) { state.profile.rooms = [id, ...myRooms()]; state.profile.roomId = id; enterRoom(id); throw err; }
+    if (next) { switchView("view-pet"); enterRoom(next); } else showSetup();
   });
   $("#btn-edit").onclick = () => setEditing(true);
   $("#btn-game-close").onclick = async () => {

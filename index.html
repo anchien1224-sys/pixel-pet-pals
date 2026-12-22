@@ -51,12 +51,12 @@
   <!-- 建立 / 加入房間 -->
   <section id="screen-setup" class="screen">
     <div class="scroll pad">
-      <h2 class="title">歡迎！</h2>
-      <div class="panel">
+      <div class="setup-head"><h2 class="title" id="setup-title">歡迎！</h2><button class="btn hidden" id="setup-back">返回</button></div>
+      <div class="panel" id="setup-name-panel">
         <label class="label">你的暱稱</label>
         <input id="setup-name" maxlength="12" placeholder="例如：小明" />
       </div>
-      <div class="panel">
+      <div class="panel" id="setup-create-panel">
         <h3><i class="ic ic-egg"></i> 領養一顆新蛋</h3>
         <label class="label">想養哪一種？</label>
         <div class="species-pick" id="setup-species"></div>
@@ -64,20 +64,21 @@
         <input id="setup-pet" maxlength="10" placeholder="例如：麻糬" />
         <button class="btn primary wide" id="btn-create">建立房間</button>
       </div>
-      <div class="panel">
+      <div class="panel" id="setup-join-panel">
         <h3><i class="ic ic-friends"></i> 加入好友的房間</h3>
         <label class="label">房間代碼（6 碼）</label>
         <input id="setup-code" maxlength="6" placeholder="ABC123" class="code-input" autocapitalize="characters" />
+        <div class="hidden" id="demo-codes"><p class="tiny">試玩版沒有真的好友，點一個代碼試試看：</p><div class="chips"></div></div>
         <button class="btn wide" id="btn-join">加入</button>
       </div>
-      <button class="btn ghost wide" data-action="logout">登出</button>
+      <button class="btn ghost wide" id="setup-logout" data-action="logout">登出</button>
     </div>
   </section>
 
   <!-- 主畫面 -->
   <section id="screen-main" class="screen">
     <header class="topbar">
-      <div class="pet-title"><span id="top-name">—</span> <span class="lv" id="top-lv">Lv.1</span></div>
+      <button class="pet-title" id="btn-rooms" aria-label="切換房間"><span id="top-name">—</span> <span class="lv" id="top-lv">Lv.1</span><span class="caret">▼</span><i class="dot hidden" id="rooms-dot"></i></button>
       <div class="coins"><i class="ic ic-coin coin"></i> <span id="top-coins">0</span></div>
     </header>
 
@@ -229,6 +230,7 @@
               <button class="btn" id="btn-copy">複製代碼</button>
               <button class="btn primary" id="btn-share">分享邀請連結</button>
             </div>
+            <button class="btn wide" id="btn-rooms2">切換或加入其他房間</button>
           </div>
           <div class="panel">
             <h3><i class="ic ic-friends"></i> 成員 <span id="member-count"></span></h3>
@@ -353,6 +355,17 @@
       <div class="btn-row">
         <button class="btn primary" id="btn-storage-close">關閉</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 我的房間（點左上角的寵物名字打開） -->
+  <div class="modal" id="modal-rooms">
+    <div class="modal-box">
+      <h3><i class="ic ic-friends"></i> 我的房間 <span id="rooms-count"></span></h3>
+      <div id="rooms-list"></div>
+      <p class="tiny" id="rooms-tip"></p>
+      <button class="btn primary wide" id="btn-rooms-add">＋ 加入或建立房間</button>
+      <button class="btn wide" id="btn-rooms-close">關閉</button>
     </div>
   </div>
 
