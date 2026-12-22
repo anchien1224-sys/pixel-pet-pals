@@ -1,7 +1,7 @@
 // ============================================================
 //  麻糬跳跳：寵物會自己彈跳，按住畫面左右兩邊移動，一路往上爬
 //  平台：普通 / 會移動 / 一踩就碎 / 彈簧 / 白雲（踩一次就消失）
-//  150 公尺以上有蝙蝠：從上面踩可以打倒，撞到就掉下去
+//  100 公尺以上有蝙蝠：從上面踩可以打倒，撞到就掉下去
 //  金幣：撿到幾枚就賺幾金幣（一局最多 20）
 // ============================================================
 
@@ -73,7 +73,7 @@ export function start(root, { onScore, onEnd, petCanvas }) {
     const pv = h > 800 ? Math.min(0.25, (h - 800) / 4000) : 0;  // 白雲
     let type = "normal";
     const r = Math.random();
-    if (h > 150 && r < 0.06) type = "spring";
+    if (h > 300 && r < 0.06) type = "spring";
     else if (r < 0.05 + pm) type = "move";
     else if (r < 0.05 + pm + pv) type = "vanish";
     const x = rand(0, W - w);
@@ -84,7 +84,7 @@ export function start(root, { onScore, onEnd, petCanvas }) {
       plats.push({ x: bx, y: y + gap * rand(0.35, 0.65), w: PW, type: "break" });
     }
     // 蝙蝠
-    if (h > 1500 && Math.random() < Math.min(0.1, (h - 1500) / 8000)) {
+    if (h > 1000 && Math.random() < Math.min(0.1, (h - 1000) / 8000)) {
       bats.push({ x: rand(0, W - 10), y: y + gap * 0.5 - 4, vx: (Math.random() < 0.5 ? -1 : 1) * rand(20, 40), t: 0 });
     }
     // 金幣：20% 平台上方一枚，5% 兩層中間一串三枚
