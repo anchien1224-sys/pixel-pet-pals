@@ -233,11 +233,11 @@ export class FirebaseBackend {
   }
 
   // ---------- 家具 ----------
-  async buyFurniture(roomId, type) {
+  async buyFurniture(roomId, type, x) {
     const ref = doc(this.db, "rooms", roomId);
     return runTransaction(this.db, async (tx) => {
       const snap = await tx.get(ref);
-      const { patch, item } = applyBuy(snap.data(), { type, uid: this.user.uid, id: randomCode(8) });
+      const { patch, item } = applyBuy(snap.data(), { type, uid: this.user.uid, id: randomCode(8), x });
       tx.update(ref, patch);
       return item;
     });
@@ -267,11 +267,11 @@ export class FirebaseBackend {
 
   // ---------- 夾娃娃機 / 扭蛋機 ----------
   spendCoins(roomId, cost) { return this._roomTx(roomId, (r) => applySpend(r, cost)); }
-  async grantPrize(roomId, prize) {
+  async grantPrize(roomId, prize, x) {
     const ref = doc(this.db, "rooms", roomId);
     return runTransaction(this.db, async (tx) => {
       const snap = await tx.get(ref);
-      const { patch, result } = applyPrize(snap.data(), prize, { uid: this.user.uid, id: randomCode(8) });
+      const { patch, result } = applyPrize(snap.data(), prize, { uid: this.user.uid, id: randomCode(8), x });
       tx.update(ref, patch);
       return result;
     });

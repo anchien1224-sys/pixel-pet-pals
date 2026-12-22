@@ -114,9 +114,9 @@ export class LocalBackend {
 
   async revive(roomId) { Object.assign(this.data.rooms[roomId], applyRevive(this.data.rooms[roomId])); this._save(); }
 
-  async buyFurniture(roomId, type) {
+  async buyFurniture(roomId, type, x) {
     const room = this.data.rooms[roomId];
-    const { patch, item } = applyBuy(room, { type, uid: this.user.uid, id: randomCode(8) });
+    const { patch, item } = applyBuy(room, { type, uid: this.user.uid, id: randomCode(8), x });
     Object.assign(room, patch);
     this._save();
     return item;
@@ -148,9 +148,9 @@ export class LocalBackend {
     return result;
   }
   async spendCoins(roomId, cost) { this._roomOp(roomId, (r) => applySpend(r, cost)); }
-  async grantPrize(roomId, prize) {
+  async grantPrize(roomId, prize, x) {
     const room = this.data.rooms[roomId];
-    const { patch, result } = applyPrize(room, prize, { uid: this.user.uid, id: randomCode(8) });
+    const { patch, result } = applyPrize(room, prize, { uid: this.user.uid, id: randomCode(8), x });
     Object.assign(room, patch);
     this._save();
     return result;

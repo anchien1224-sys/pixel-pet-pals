@@ -978,7 +978,7 @@ let editing = false, selectedId = null, drag = null;
 
 // 依房間寬度決定 1 個像素格 = 幾 px（寵物和家具用同一個比例）
 function pixelUnit() {
-  const w = $("#room-scene").clientWidth || 390;
+  const w = $("#room-scene").clientWidth || lastView.w;
   return Math.max(5, Math.min(8, Math.floor(w / 56)));
 }
 
@@ -1094,11 +1094,11 @@ async function buyFurni(type, btn) {
   if (!(await ask(`要花 ${f.price} 金幣買「${f.name}」嗎？`, "買！"))) return;
   btn.disabled = true;
   try {
-    const item = await state.backend.buyFurniture(state.roomId, type);
+    const item = await state.backend.buyFurniture(state.roomId, type, xInView(type));
     sfx("buy");
     switchView("view-pet");
     setEditing(true);
-    renderFurniture();
+    showFurni(item);
     selectFurni(item.id);
     toast(`買到 ${f.name} 了！拖曳把它擺到喜歡的位置`);
   } catch (e) { toastErr(e); }
@@ -1182,7 +1182,7 @@ function renderShop() {
   renderBook();
 
   // 倉庫
-  fillStorage($("#storage-list"), (f) => { switchView("view-pet"); setEditing(true); selectFurni(f.id); });
+  fillStorage($("#storage-list"), (f) => { switchView("view-pet"); setEditing(true); showFurni(f); selectFurni(f.id); });
 }
 
 function storedFurniture(room) {
@@ -1204,8 +1204,10 @@ function fillStorage(list, afterPlace) {
     const btn = document.createElement("button");
     btn.className = "btn"; btn.textContent = "擺出來";
     btn.onclick = () => run(btn, async () => {
-      await state.backend.updateFurniture(state.roomId, f.id, { placed: true });
-      afterPlace(f);
+      // 原本的位置現在看得到就放回原位，看不到就放到眼前
+      const patch = furniInView(f) ? { placed: true } : { placed: true, x: xInView(f.type) };
+      await state.backend.updateFurniture(state.roomId, f.id, patch);
+      afterPlace({ ...f, ...patch });
     });
     row.append(cv, name, btn);
     list.append(row);
@@ -1221,6 +1223,7 @@ function updateStorageCount() {
 function openStorage() {
   fillStorage($("#storage-modal-list"), (f) => {
     $("#modal-storage").classList.remove("open");
+    showFurni(f);
     selectFurni(f.id);
   });
   $("#modal-storage").classList.add("open");
@@ -1488,9 +1491,39 @@ function petPlace(ms, z) {
 // ---------------- 房間左右滑動 ----------------
 // 房間框框裡現在看得到的範圍（用家具的座標，0～100 是中間那一格）
 function roomViewPct() {
-  const v = $("#room-view"), sc = $("#room-scene"), w = sc.clientWidth || 1;
+  const v = $("#room-view"), sc = $("#room-scene"), w = sc.clientWidth;
+  if (!w) return lastView; // 在別的分頁時房間是藏起來的，量不到，用離開前看到的範圍
   const l = ((v.scrollLeft - sc.offsetLeft) / w) * 100;
-  return { l, r: l + (v.clientWidth / w) * 100 };
+  return (lastView = { l, r: l + (v.clientWidth / w) * 100, w });
+}
+let lastView = { l: 0, r: 100, w: 390 };
+// 家具一半的寬度（座標 %）
+const furniHalf = (type) => ((furniSize(type).w * pixelUnit()) / 2 / roomViewPct().w) * 100;
+function furniInView(f) {
+  const vw = roomViewPct(), h = furniHalf(f.type);
+  return f.x - h >= vw.l && f.x + h <= vw.r;
+}
+// 在現在看得到的範圍裡挑一個位置，整件都看得到，也盡量不被左右箭頭擋住
+function xInView(type) {
+  const vw = roomViewPct(), size = vw.r - vw.l;
+  const m = Math.min(size / 2, Math.max(size / 4, furniHalf(type) + (28 / vw.w) * 100));
+  // 多試幾個位置，挑跟同類家具重疊最少的，才不會一擺出來就被擋住
+  const others = furnitureOf(state.room).filter((f) => f.placed && FURNI_BY_ID[f.type]?.layer === FURNI_BY_ID[type].layer);
+  const overlap = (x) => others.reduce((n, f) => n + Math.max(0, furniHalf(type) + furniHalf(f.type) - Math.abs(f.x - x)), 0);
+  const tries = Array.from({ length: 12 }, () => vw.l + m + Math.random() * (size - m * 2));
+  return tries.reduce((best, x) => (overlap(x) < overlap(best) ? x : best));
+}
+// 剛拿到 / 剛擺出來的家具：馬上畫出來，不在畫面裡的話把鏡頭移過去
+function showFurni(item) {
+  const list = furnitureOf(state.room);
+  // 雲端的同步可能慢一點點才到，先補進畫面上的資料
+  if (!list.some((f) => f.id === item.id && f.placed)) state.room = { ...state.room, furniture: [...list.filter((f) => f.id !== item.id), item] };
+  renderFurniture();
+  roomTouchedAt = Date.now(); // 鏡頭先別被寵物帶走
+  $("#view-pet .scroll").scrollTop = 0;
+  if (furniInView(item)) return;
+  const v = $("#room-view"), sc = $("#room-scene");
+  v.scrollLeft = sc.offsetLeft + (item.x / 100) * sc.clientWidth - v.clientWidth / 2;
 }
 let roomTouchedAt = 0, roomCentered = false;
 function roomCenter() {
@@ -2022,14 +2055,15 @@ async function payMachine(info) {
   return true;
 }
 
-let prizeDone = null;
+let prizeDone = null, prizeItem = null;
 async function grantPrize(prize) {
   let res;
   if (pendingPay) {
     const p = pendingPay; pendingPay = null;
     try { await p; } catch { return; } // 投幣沒成功（已經跳出錯誤訊息）就不給獎品
   }
-  try { res = await state.backend.grantPrize(state.roomId, prize); }
+  const info = prizeInfo(prize);
+  try { res = await state.backend.grantPrize(state.roomId, prize, info.kind === "furni" ? xInView(info.id) : undefined); }
   catch (e) { toastErr(e); return; }
   const p = prizeInfo(res);
   const rar = RARITY[p.rarity] || RARITY.common;
@@ -2055,6 +2089,7 @@ async function grantPrize(prize) {
     cv.style.width = w * k + "px"; cv.style.height = h * k + "px";
     thumb.append(cv);
   }
+  prizeItem = res.item || null;
   const first = !!res.first;
   const kindName = p.kind === "wear" ? "服裝" : p.def.kind === "wall" ? "壁紙" : "地板";
   $("#prize-note").textContent = p.dup ? `已經有這件${kindName}了，換成 ${p.refund} 金幣！`
@@ -2075,7 +2110,12 @@ function closePrize(goRoom) {
   if (goRoom) {
     closeGame();
     const cv = $("#prize-thumb canvas");
-    if (cv && !cv.dataset.go) switchView("view-pet");
+    if (cv && !cv.dataset.go) {
+      switchView("view-pet");
+      // 獎品可能已經被好友移動或收起來了，以現在的為準
+      const f = furnitureOf(state.room).find((x) => x.id === prizeItem?.id) || prizeItem;
+      if (f?.placed) showFurni(f);
+    }
     else { switchView("view-shop"); $(`#shop-tabs [data-sec="${cv ? "wear" : "decor"}"]`).click(); }
   }
 }
@@ -2093,6 +2133,7 @@ function closeGame() {
 // ---------------- 分頁 ----------------
 function switchView(id) {
   if (id !== "view-pet") setEditing(false);
+  roomViewPct(); // 離開房間前記下看到哪裡
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === id));
   $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === id));
   if (id === "view-feed") { markFeedSeen(); refreshTimes(); }

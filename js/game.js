@@ -219,24 +219,24 @@ export function clampPos(type, x, y) {
   return { x: Math.round(clamp(x, ROOM_X_MIN, ROOM_X_MAX) * 10) / 10, y: Math.round(clamp(y, area.yMin, area.yMax) * 10) / 10 };
 }
 
-// 購買家具：扣金幣，直接擺進房間。回傳要更新的欄位
-export function applyBuy(room, { type, uid, id, now = Date.now() }) {
+// 購買家具：扣金幣，直接擺進房間（x = 玩家現在看到的位置）。回傳要更新的欄位
+export function applyBuy(room, { type, uid, id, x, now = Date.now() }) {
   const f = FURNI_BY_ID[type];
   if (!f) throw new Error("沒有這個家具");
   if (!inSeason(f.season, now)) throw new Error(`「${f.name}」是${f.season.label}限定，現在買不到喔`);
   if (room.coins < f.price) throw new Error(`金幣不夠，${f.name} 要 ${f.price} 金幣`);
   const list = furnitureOf(room);
   if (list.length >= MAX_FURNITURE) throw new Error(FULL_MSG);
-  const item = newFurniItem(type, { uid, id, now });
+  const item = newFurniItem(type, { uid, id, x, now });
   return { patch: { coins: room.coins - f.price, furniture: [...list, item] }, item };
 }
 
 const FULL_MSG = `家具最多 ${MAX_FURNITURE} 件（房間和倉庫加起來），裝不下了`;
 
-// 新家具放在房間裡隨便一個位置
-function newFurniItem(type, { uid, id, now }) {
+// 新家具放在 x；沒有指定的話，放在中間那一格隨便一個位置
+function newFurniItem(type, { uid, id, x = 25 + Math.random() * 50, now }) {
   const f = FURNI_BY_ID[type], area = AREA[f.layer];
-  const pos = clampPos(type, 25 + Math.random() * 50, f.layer === "wall" ? 40 : (area.yMin + area.yMax) / 2 + 4);
+  const pos = clampPos(type, x, f.layer === "wall" ? 40 : (area.yMin + area.yMax) / 2 + 4);
   return { id, type, ...pos, flip: false, placed: true, by: uid, at: now };
 }
 
@@ -391,7 +391,7 @@ export function applySpend(room, cost) {
 }
 
 // 拿到獎品：家具直接擺進房間；重複的壁紙 / 地板 / 服裝、或家具滿了 → 換成金幣
-export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
+export function applyPrize(room, prize, { uid, id, x, now = Date.now() }) {
   const p = prizeInfo(prize);
   if (!p.def) throw new Error("沒有這個獎品");
   p.first = !(room.collect || {})[p.id]; // 圖鑑第一次拿到
@@ -406,7 +406,7 @@ export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
   }
   const list = furnitureOf(room);
   if (list.length >= MAX_FURNITURE) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, full: true } };
-  const item = newFurniItem(p.id, { uid, id, now });
+  const item = newFurniItem(p.id, { uid, id, x, now });
   return { patch: { furniture: [...list, item], collect }, result: { ...p, item } };
 }
 
