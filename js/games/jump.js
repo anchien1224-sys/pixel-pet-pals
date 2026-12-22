@@ -1,7 +1,7 @@
 // ============================================================
 //  麻糬跳跳：寵物會自己彈跳，按住畫面左右兩邊移動，一路往上爬
 //  平台：普通 / 會移動 / 一踩就碎 / 彈簧 / 白雲（踩一次就消失）
-//  80 公尺以上有蝙蝠：從上面踩可以打倒，撞到就掉下去
+//  150 公尺以上有蝙蝠：從上面踩可以打倒，撞到就掉下去
 //  金幣：撿到幾枚就賺幾金幣（一局最多 20）
 // ============================================================
 
@@ -66,25 +66,25 @@ export function start(root, { onScore, onEnd, petCanvas }) {
   // 往上產生下一層平台（主要那條路一定跳得到）
   function addRow() {
     const h = -topY;
-    const gap = rand(24, 24 + Math.min(26, h / 30));            // 越高越稀疏（最多 50）
+    const gap = rand(22, 22 + Math.min(20, h / 40));            // 越高越稀疏（最多 42）
     const y = topY - gap;
-    const w = Math.round(Math.max(15, PW - h / 150));           // 越高平台越窄
-    const pm = h > 100 ? Math.min(0.4, (h - 100) / 1500) : 0;   // 會移動
-    const pv = h > 500 ? Math.min(0.3, (h - 500) / 3000) : 0;   // 白雲
+    const w = Math.round(Math.max(18, PW - h / 200));           // 越高平台越窄
+    const pm = h > 200 ? Math.min(0.35, (h - 200) / 2000) : 0;  // 會移動
+    const pv = h > 800 ? Math.min(0.25, (h - 800) / 4000) : 0;  // 白雲
     let type = "normal";
     const r = Math.random();
-    if (h > 300 && r < 0.05) type = "spring";
+    if (h > 150 && r < 0.06) type = "spring";
     else if (r < 0.05 + pm) type = "move";
     else if (r < 0.05 + pm + pv) type = "vanish";
     const x = rand(0, W - w);
-    plats.push({ x, y, w, type, vx: type === "move" ? (Math.random() < 0.5 ? -1 : 1) * rand(25, 25 + Math.min(40, h / 50)) : 0, sq: 0 });
+    plats.push({ x, y, w, type, vx: type === "move" ? (Math.random() < 0.5 ? -1 : 1) * rand(20, 20 + Math.min(30, h / 60)) : 0, sq: 0 });
     // 一踩就碎的假平台（陷阱，不會是唯一的路）
-    if (h > 60 && Math.random() < Math.min(0.55, h / 900)) {
+    if (h > 150 && Math.random() < Math.min(0.4, h / 1500)) {
       let bx = rand(0, W - PW); if (Math.abs(bx - x) < PW + 4) bx = (bx + W / 2) % (W - PW);
       plats.push({ x: bx, y: y + gap * rand(0.35, 0.65), w: PW, type: "break" });
     }
     // 蝙蝠
-    if (h > 800 && Math.random() < Math.min(0.14, (h - 800) / 5000)) {
+    if (h > 1500 && Math.random() < Math.min(0.1, (h - 1500) / 8000)) {
       bats.push({ x: rand(0, W - 10), y: y + gap * 0.5 - 4, vx: (Math.random() < 0.5 ? -1 : 1) * rand(20, 40), t: 0 });
     }
     // 金幣：20% 平台上方一枚，5% 兩層中間一串三枚
