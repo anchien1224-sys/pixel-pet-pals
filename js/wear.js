@@ -17,7 +17,7 @@ const PAL = {
   R: "#ff5d73", r: "#c23a52",
   Y: "#ffd84d", y: "#e0a82e",
   B: "#6fc3ff", G: "#7cdc8c", N: "#3a3747",
-  M: "#9b6bd6", m: "#c49cf0", c: "#fff3a8",
+  M: "#9b6bd6", m: "#c49cf0", c: "#fff3a8", T: "#a8693a",
 };
 
 export const WEAR = [
@@ -85,7 +85,67 @@ export const WEAR = [
     "KWWWWWWWWK",
   ] },
 
+  { id: "sprout", name: "小嫩芽", slot: "head", price: 70, ov: 2, rows: [
+    ".KK..KK.",
+    "KGGKKGGK",
+    ".KGGGGK.",
+    "..KGGK..",
+  ] },
+  { id: "sailor", name: "水手帽", slot: "head", price: 100, ov: 2, rows: [
+    "..KKKKKK..",
+    ".KWWYYWWK.",
+    "KBBBBBBBBK",
+    "KKKKKKKKKK",
+  ] },
+  { id: "strawberry", name: "草莓帽", slot: "head", price: 120, ov: 3, rows: [
+    ".KGGGGGGK.",
+    "KRGGRRGGRK",
+    "KRcRRRRcRK",
+    "KRRRcRRRRK",
+    "KKKKKKKKKK",
+  ] },
+  { id: "mushroom", name: "蘑菇帽", slot: "head", price: 140, ov: 3, rows: [
+    "..KKKKKKKK..",
+    ".KRWWRRRRRK.",
+    "KRRWWRRRWWRK",
+    "KRRRRRRRWWRK",
+    "KKKKKKKKKKKK",
+  ] },
+  { id: "antlers", name: "麋鹿角", slot: "head", price: 130, ov: 3, season: { from: "12-01", to: "12-31", label: "聖誕節" }, rows: [
+    "TK.TK..KT.KT",
+    "KTTTK..KTTTK",
+    "..KTK..KTK..",
+    "..KTK..KTK..",
+    "KRRRRRRRRRRK",
+  ] },
+  { id: "fortune", name: "財神帽", slot: "head", price: 168, ov: 3, season: { from: "01-15", to: "02-28", label: "農曆新年" }, rows: [
+    "....KYYK....",
+    "..KKRRRRKK..",
+    ".KRRRYYRRRK.",
+    "KKRRRYYRRRKK",
+    "KYYYYYYYYYYK",
+  ] },
+
   // ---------- 扭蛋限定 ----------
+  { id: "propeller", name: "竹蜻蜓帽", slot: "head", price: 0, prize: "gacha", rarity: "super", ov: 3, rows: [
+    ".RRRKKBBB.",
+    "..KKYYKK..",
+    ".KRRYYBBK.",
+    "KRRRYYBBBK",
+    "KKKKKKKKKK",
+  ] },
+  { id: "devil", name: "小惡魔角", slot: "head", price: 0, prize: "gacha", rarity: "rare", ov: 2, rows: [
+    "KRK......KRK",
+    "KRRK....KRRK",
+    ".KrrK..KrrK.",
+    "KNNNNNNNNNNK",
+  ] },
+  { id: "unicorn", name: "獨角獸角", slot: "head", price: 0, prize: "gacha", rarity: "common", ov: 2, rows: [
+    "..KK..",
+    ".KYYK.",
+    ".KccK.",
+    "KPPPPK",
+  ] },
   { id: "party", name: "派對帽", slot: "head", price: 0, prize: "gacha", rarity: "common", ov: 1, rows: [
     "..YY..",
     "..KK..",
