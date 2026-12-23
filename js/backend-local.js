@@ -3,7 +3,7 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, MAX_MEMBERS,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, MAX_MEMBERS, keptInfo,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
@@ -89,9 +89,9 @@ export class LocalBackend {
     const r = this.data.rooms[code], uid = this.user.uid;
     if (!r.members.includes(uid)) {
       if (r.members.length >= MAX_MEMBERS) throw new Error(`房間已經滿了（最多 ${MAX_MEMBERS} 人）`);
-      const feeds = r.memberInfo[uid]?.feeds; // 以前待過的話，餵食次數接著算
+      const kept = keptInfo(r.memberInfo[uid]); // 以前待過的話，餵食次數接著算
       r.members = [...r.members, uid];
-      r.memberInfo = { ...r.memberInfo, [uid]: { name: myName, joinedAt: Date.now(), ...(feeds ? { feeds } : {}) } };
+      r.memberInfo = { ...r.memberInfo, [uid]: { name: myName, joinedAt: Date.now(), ...kept } };
     }
     await this.saveProfile({ roomId: code, rooms: this._roomsWith(code), name: myName });
     return code;
@@ -110,7 +110,7 @@ export class LocalBackend {
     const r = this.data.rooms[roomId];
     r.members = r.members.filter((x) => x !== uid);
     const { [uid]: gone, ...rest } = r.memberInfo;
-    r.memberInfo = gone?.feeds ? { ...rest, [uid]: { feeds: gone.feeds } } : rest; // 只留餵食次數，加回來時接著算
+    r.memberInfo = gone?.feeds ? { ...rest, [uid]: keptInfo(gone) } : rest; // 只留餵食次數，加回來時接著算
     this._save();
   }
   async updateRoom(roomId, patch) { Object.assign(this.data.rooms[roomId], patch); this._save(); }

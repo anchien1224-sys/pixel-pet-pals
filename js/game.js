@@ -10,6 +10,7 @@ import { WEAR, WEAR_BY_ID } from "./wear.js";
 export const MAX_MEMBERS = 6;          // 我 + 最多 5 位好友
 export const MAX_ROOMS = 5;            // 一個人最多同時待在幾個房間
 export const FEED_XP = 10;             // 每張照片的經驗值
+export const FIRST_PHOTO_COINS = 10;   // 每人每天第一張照片，另外加的金幣（每個房間各算）
 export const MISSION_BONUS_XP = 5;     // 完成一個任務的經驗值
 export const MISSION_COINS = 10;       // 完成一個任務的金幣
 export const START_COINS = 20;         // 新寵物的起始金幣
@@ -72,6 +73,8 @@ export function applyFeed(room, { uid, mission = false, now = Date.now() }) {
   if (healthOf(room, now).id === "dead") throw new Error("寵物變成墓碑了，要先復活才能餵食");
   let level = room.level, xp = room.xp + FEED_XP + (mission ? MISSION_BONUS_XP : 0);
   const gained = xp - room.xp;
+  const me = room.memberInfo?.[uid] || {}, day = todayKey(now);
+  const coins = (mission ? MISSION_COINS : 0) + (me.photoDay === day ? 0 : FIRST_PHOTO_COINS);
   const oldStage = stageOf(level).id;
   let leveledUp = false;
   while (xp >= xpToNext(level)) { xp -= xpToNext(level); level++; leveledUp = true; }
@@ -79,15 +82,20 @@ export function applyFeed(room, { uid, mission = false, now = Date.now() }) {
   return {
     patch: {
       level, xp,
-      coins: room.coins + (mission ? MISSION_COINS : 0),
+      coins: room.coins + coins,
       lastFedAt: now,
       lastFedBy: uid,
       totalFeeds: (room.totalFeeds || 0) + 1,
-      // 每個人餵了幾次（動態牆只會載入最近 50 張，所以另外記）
-      memberInfo: { ...room.memberInfo, [uid]: { ...(room.memberInfo?.[uid] || {}), feeds: (room.memberInfo?.[uid]?.feeds || 0) + 1 } },
+      // 每個人餵了幾次（動態牆只會載入最近 50 張，所以另外記）、領過首張照片金幣的日期
+      memberInfo: { ...room.memberInfo, [uid]: { ...me, feeds: (me.feeds || 0) + 1, photoDay: day } },
     },
-    result: { gained, leveledUp, evolved, level, stage: stageOf(level), coins: mission ? MISSION_COINS : 0 },
+    result: { gained, leveledUp, evolved, level, stage: stageOf(level), coins },
   };
+}
+
+// 離開房間後還要留著的個人紀錄：餵食次數，和今天領過首張照片金幣沒有（不然離開再加回就能重領）
+export function keptInfo({ feeds, photoDay } = {}) {
+  return { ...(feeds ? { feeds } : {}), ...(photoDay ? { photoDay } : {}) };
 }
 
 export function applyRevive(room, { now = Date.now() } = {}) {

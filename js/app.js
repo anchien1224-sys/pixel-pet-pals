@@ -4,7 +4,7 @@
 import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
 import {
-  xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
+  FIRST_PHOTO_COINS, xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
   furnitureOf, clampPos as clampPosLocal, ROOM_X_MIN, ROOM_X_MAX, ownsDecor, ownsWear,
   applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies, MAX_ROOMS,
 } from "./game.js";
@@ -482,7 +482,7 @@ function renderPet() {
   $("#btn-revive").innerHTML = `${ic("star")} 花 ${REVIVE_COST} 金幣復活（目前 ${r.coins}）`;
   $("#feed-hint").textContent = dead
     ? "超過 7 天沒人餵…集滿金幣就能讓牠復活"
-    : "每張照片 +10 經驗值";
+    : `每張照片 +10 經驗值，每日第一張另外 +${FIRST_PHOTO_COINS} 金幣`;
 
   updateRoomLight();
   if (!cv.classList.contains("eat") && !pet.talking) $("#pet-bubble").textContent = bubbleText(health, stage);

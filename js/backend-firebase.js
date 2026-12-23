@@ -16,7 +16,7 @@ import {
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
   applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward,
-  applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward,
+  applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, keptInfo,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -87,10 +87,10 @@ export class FirebaseBackend {
       if (room.members.includes(this.user.uid)) return;
       if (room.members.length >= MAX_MEMBERS) throw new Error(`房間已經滿了（最多 ${MAX_MEMBERS} 人）`);
       // 以前待過這個房間的話，餵食次數接著算
-      const feeds = room.memberInfo?.[this.user.uid]?.feeds;
+      const kept = keptInfo(room.memberInfo?.[this.user.uid]);
       tx.update(ref, {
         members: arrayUnion(this.user.uid),
-        [`memberInfo.${this.user.uid}`]: { name: myName, joinedAt: Date.now(), ...(feeds ? { feeds } : {}) },
+        [`memberInfo.${this.user.uid}`]: { name: myName, joinedAt: Date.now(), ...kept },
       });
     });
     // 手機裡可能還存著「我已離開」的舊房間資料，先更新成最新的，不然一進房間就會被當成不是成員
@@ -104,7 +104,7 @@ export class FirebaseBackend {
     await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.guest`]: guest });
   }
 
-  // 把成員移出房間（例如重複加入的帳號）。名字、頭像這些都清掉，只留下 feeds（餵了幾次），加回來時接著算
+  // 把成員移出房間（例如重複加入的帳號）。名字、頭像這些都清掉，只留下 keptInfo 那幾項，加回來時接著算
   async removeMember(roomId, uid) {
     const gone = Object.fromEntries(["name", "joinedAt", "guest", "avatar"].map((k) => [`memberInfo.${uid}.${k}`, deleteField()]));
     await updateDoc(doc(this.db, "rooms", roomId), { members: arrayRemove(uid), ...gone });

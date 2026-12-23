@@ -182,6 +182,7 @@ Google 從 2024 年底開始，新專案要用 Firebase Storage 就必須升級 
 
 ```js
 export const FEED_XP = 10;        // 每張照片的經驗值
+export const FIRST_PHOTO_COINS = 10; // 每人每天第一張照片另外加的金幣
 export const MISSION_COINS = 10;  // 完成任務的金幣
 export const REVIVE_COST = 50;    // 復活費用
 export const WEAK_AFTER_H = 72;   // 幾小時沒餵會虛弱
