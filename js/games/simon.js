@@ -102,9 +102,9 @@ export function start(root, { onScore, onEnd, petCanvas }) {
     onScore(level);
     later(300, () => {
       sfx("line");
-      let msg = `第 ${level} 關過了！`;
+      let msg = "通過！";
       const got = Math.min(levelCoins(level), info.maxCoins - coins);
-      if (got > 0) { coins += got; msg += ` +${got} 金幣`; later(350, () => sfx("coin")); }
+      if (got > 0) { coins += got; msg += `+${got} 金幣`; later(350, () => sfx("coin")); }
       popText(msg);
     });
     later(1400, nextLevel);
