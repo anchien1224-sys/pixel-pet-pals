@@ -2,7 +2,8 @@
 //  跟我做：寵物在小舞台上依序做動作，看完照順序按一次
 //  6 種動作：跳一跳 / 轉圈圈 / 揮揮手 / 蹲下來 / 拍拍手 / 搖一搖
 //  第 1 關 2 個動作，之後每關多 1 個，每關都重新隨機出題；6 個動作機率一樣、可以重複
-//  金幣：每過 2 關拿 1 金幣（一局最多 10）
+//  金幣：第 1～3 關每關 1 金幣，第 4～6 關每關 2，第 7 關以後每關 3
+//  （一局不另外設上限，只受每人每天 50 金幣的上限管）
 // ============================================================
 
 import { pixelCanvas } from "./pixel.js";
@@ -11,8 +12,8 @@ import { sfx } from "../sfx.js";
 export const info = {
   id: "simon",
   name: "跟我做",
-  desc: "看寵物做動作，照順序按一次！每一關多一個動作，每過 2 關拿 1 金幣。",
-  maxCoins: 10,
+  desc: "看寵物做動作，照順序按一次！每一關多一個動作，過關拿 1～3 金幣，越後面越多。",
+  maxCoins: 50, // 跟每日上限（GAME_DAILY_CAP）一樣
 };
 
 const W = 96;   // 舞台寬度（像素）
@@ -28,6 +29,8 @@ const ICONS = [
   ["............", "....KKKK....", "...KOOOOK...", "K.KOKOOKOK.K", "K.KOOOOOOK.K", "..KOOOOOOK..", "K.KOOOOOOK.K", "K..KOOOOK..K", "....KKKK....", "............", "KKKKKKKKKKKK", "............"],
 ];
 const ICPAL = { K, P: "#d9577f", Y: "#c99a1e", B: "#3d7fc4", G: "#3f9a4f", M: "#8a5fd1", O: "#c96a1e" };
+// 過這一關拿幾金幣
+const levelCoins = (lv) => (lv <= 3 ? 1 : lv <= 6 ? 2 : 3);
 const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
 function drawIcon(g, rows, ox = 0, oy = 0) {
@@ -99,8 +102,9 @@ export function start(root, { onScore, onEnd, petCanvas }) {
     onScore(level);
     later(300, () => {
       sfx("line");
-      let msg = `第 ${level} 關過了！`;
-      if (level % 2 === 0 && coins < info.maxCoins) { coins++; msg += " +1 金幣"; later(350, () => sfx("coin")); }
+      let msg = "通過！";
+      const got = Math.min(levelCoins(level), info.maxCoins - coins);
+      if (got > 0) { coins += got; msg += `+${got} 金幣`; later(350, () => sfx("coin")); }
       popText(msg);
     });
     later(1400, nextLevel);
