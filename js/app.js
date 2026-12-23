@@ -482,7 +482,7 @@ function renderPet() {
   $("#btn-revive").innerHTML = `${ic("star")} 花 ${REVIVE_COST} 金幣復活（目前 ${r.coins}）`;
   $("#feed-hint").textContent = dead
     ? "超過 7 天沒人餵…集滿金幣就能讓牠復活"
-    : `每張照片 +10 經驗值。每日任務做到就自動完成，各 +5 經驗值、+${MISSION_COINS} 金幣`;
+    : "每張照片 +10 經驗值";
 
   updateRoomLight();
   if (!cv.classList.contains("eat") && !pet.talking) $("#pet-bubble").textContent = bubbleText(health, stage);
