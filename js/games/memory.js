@@ -5,7 +5,7 @@
 // ============================================================
 
 import { FURNI_BY_ID, drawFurniture } from "../furniture.js";
-import { WEAR_BY_ID, drawWear } from "../wear.js";
+import { WEAR_BY_ID, drawWear, PAL } from "../wear.js";
 import { sfx } from "../sfx.js";
 
 export const info = {
@@ -43,7 +43,9 @@ function art(kind, id) {
   else {
     src.width = src.height = 16;
     const g = src.getContext("2d"), xs = [], ys = [];
-    drawWear(FACE, { [WEAR_BY_ID[id].slot]: id }, (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); xs.push(x); ys.push(y); });
+    const def = WEAR_BY_ID[id], dot = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); xs.push(x); ys.push(y); };
+    if (def.slot === "head") def.rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && dot(x, y, PAL[ch]))); // 頭飾只畫本身，不用戴在頭上
+    else drawWear(FACE, { [WEAR_BY_ID[id].slot]: id }, dot);
     x0 = Math.min(...xs); y0 = Math.min(...ys); w = Math.max(...xs) - x0 + 1; h = Math.max(...ys) - y0 + 1;
   }
   const Q = 4, k = Math.max(1, Math.floor(36 / Math.max(w, h)));
@@ -66,14 +68,14 @@ function pick(n) {
 
 export function start(root, { onScore, onEnd, petCanvas }) {
   root.innerHTML = `<div class="mm-wrap">
-    <div class="mm-top"><canvas class="mm-pet" width="64" height="64"></canvas><div class="mm-say" aria-live="polite"></div></div>
+    <div class="mm-top"><canvas class="mm-pet" width="64" height="80"></canvas><div class="mm-say" aria-live="polite"></div></div>
     <div class="mm-info"><span class="mm-lv"></span><span class="mm-left"></span><span class="mm-coins"></span></div>
     <div class="mm-pips" aria-hidden="true"></div>
     <div class="mm-stage"><div class="mm-board"></div></div>
   </div>`;
   const $ = (s) => root.querySelector(s);
   const pet = $(".mm-pet"), sayEl = $(".mm-say"), stage = $(".mm-stage"), board = $(".mm-board");
-  if (petCanvas) { const g = pet.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(petCanvas, 0, 0, 64, 64); }
+  if (petCanvas) { const g = pet.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(petCanvas, 0, 0, 64, 80); }
 
   let lv = 0, cards = [], open = [], found = 0, left = 0, misses = 0, coins = 0, streak = 0;
   let state = "deal", shownAt = 0, closeTimer = 0;

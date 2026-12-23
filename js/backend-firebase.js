@@ -15,7 +15,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-storage.js";
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
-  applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward,
+  applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyBuyPet, applyGameReward,
   applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, keptInfo,
 } from "./game.js";
 
@@ -281,6 +281,7 @@ export class FirebaseBackend {
   setDecor(roomId, id) { return this._roomTx(roomId, (r) => applySetDecor(r, id)); }
   buyWear(roomId, id) { return this._roomTx(roomId, (r) => applyBuyWear(r, id)); }
   setWear(roomId, slot, id) { return this._roomTx(roomId, (r) => applySetWear(r, slot, id)); }
+  buyPet(roomId, id) { return this._roomTx(roomId, (r) => applyBuyPet(r, id)); }
   setSpecies(roomId, sp) { return this._roomTx(roomId, (r) => applySetSpecies(r, sp)); }
 
   // ---------- 夾娃娃機 / 扭蛋機 ----------

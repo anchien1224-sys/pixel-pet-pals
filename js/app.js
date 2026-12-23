@@ -2,11 +2,11 @@
 //  主程式：畫面切換、按鈕事件、把資料畫到畫面上
 // ============================================================
 import { firebaseConfig, PHOTO_MODE } from "./config.js";
-import { drawSprite, SPECIES, SPECIES_IDS, speciesOf } from "./sprites.js";
+import { drawSprite, SPECIES, SPECIES_IDS, PETS_BY_PRICE, STARTER_PETS, speciesOf } from "./sprites.js";
 import {
   FIRST_PHOTO_COINS, xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
   furnitureOf, clampPos as clampPosLocal, ROOM_X_MIN, ROOM_X_MAX, ownsDecor, ownsWear,
-  applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies, MAX_ROOMS,
+  applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies, applyBuyPet, ownsPet, petProgress, MAX_ROOMS,
 } from "./game.js";
 import { FURNITURE, FURNI_BY_ID, furniSize, drawFurniture, inSeason, seasonText } from "./furniture.js";
 import { WALLS, FLOORS, DECOR, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
@@ -104,7 +104,8 @@ async function boot() {
     const pct = Math.round((fill.offsetWidth / fill.parentElement.clientWidth) * 100);
     $("#load-pct").textContent = Math.min(100, pct) + "%";
   }, 100);
-  renderSpeciesPicker($("#setup-species"), state.setupSpecies, (id) => { state.setupSpecies = id; });
+  $("#setup-more").textContent = SPECIES_IDS.length - STARTER_PETS.length;
+  renderSpeciesPicker($("#setup-species"), STARTER_PETS, state.setupSpecies, (id) => { state.setupSpecies = id; });
   state.backend.onAuth(onAuthChanged);
   setInterval(() => { if (state.room) { renderPet(); renderMissions(); } refreshTimes(); }, 60 * 1000);
 }
@@ -297,7 +298,7 @@ function renderRooms(infos) {
     const el = document.createElement("button");
     el.className = "room-row" + (here ? " here" : "");
     const cv = document.createElement("canvas");
-    cv.width = cv.height = 64;
+    cv.width = 64; cv.height = 80;
     const info = document.createElement("span"), name = document.createElement("b"), sub = document.createElement("small"), go = document.createElement("em");
     if (r) {
       const h = healthOf(r);
@@ -436,12 +437,7 @@ function renderRoom(prev) {
   renderFurniture();
   renderShop();
   renderMissions();
-  renderSpeciesPicker($("#set-species"), r.species || "mochi", (id) => {
-    if (id !== (state.room.species || "mochi")) {
-      optimistic(applySetSpecies(state.room, id), () => state.backend.setSpecies(state.roomId, id)).catch(toastErr);
-      toast(`${state.room.petName} 變成${SPECIES[id].name}了！`);
-    }
-  });
+  renderSpeciesPicker($("#set-species"), PETS_BY_PRICE.filter((id) => ownsPet(r, id)), r.species || "mochi", (id) => setPet(id));
   fillInput($("#set-pet"), r.petName);
   fillInput($("#set-name"), state.profile.name);
   $("#room-code").textContent = r.id;
@@ -468,6 +464,7 @@ function renderPet() {
   drawSprite(cv, dead ? "dead" : stage.id, { weak, closed: pet.mode === "sleep", species: r.species, wear });
   cv.classList.toggle("bob", !dead && !weak && !pet.anim && !cv.classList.contains("eat") && !cv.classList.contains("walk") && pet.mode !== "sleep");
   renderHoliday(hol);
+  $("#pet-wrap").classList.toggle("hat", !!wear?.head && !dead);
   cv.classList.toggle("weak", weak);
 
   const need = xpToNext(r.level);
@@ -485,7 +482,7 @@ function renderPet() {
   $("#btn-revive").classList.toggle("hidden", !dead);
   $("#btn-revive").innerHTML = `${ic("star")} 花 ${REVIVE_COST} 金幣復活（目前 ${r.coins}）`;
   $("#feed-hint").textContent = dead
-    ? "超過 7 天沒人餵…集滿金幣就能讓牠復活"
+    ? "超過 7 天沒人餵…集滿金幣就能讓牠復活，從蛋重新養"
     : `每張照片 +10 經驗值，每日第一張另外 +${FIRST_PHOTO_COINS} 金幣`;
 
   updateRoomLight();
@@ -1323,6 +1320,7 @@ function renderShop() {
   });
 
   renderWearShop();
+  renderPetShop();
   renderBook();
 
   // 倉庫
@@ -1428,7 +1426,7 @@ function renderBook() {
           const { w, h } = furniSize(d.id), k = Math.max(1, Math.floor(Math.min(84 / w, 56 / h)));
           cv.style.width = w * k + "px"; cv.style.height = h * k + "px";
         } else {
-          cv.width = cv.height = 64; cv.style.width = cv.style.height = "60px";
+          cv.width = 64; cv.height = 80; cv.style.width = "48px"; cv.style.height = "60px";
           const st = wearStage(room, d.slot);
           if (got) drawSprite(cv, st, { species: room.species, wear: { [d.slot]: d.id } });
           else {
@@ -1437,7 +1435,7 @@ function renderBook() {
             drawSprite(cv, st, { species: room.species });
             const c2 = cv.getContext("2d");
             c2.fillStyle = "#16122a";
-            drawWear(speciesOf(room.species).sprites[st], { [d.slot]: d.id }, (x, y) => c2.fillRect(x * 4, y * 4, 4, 4));
+            drawWear(speciesOf(room.species).sprites[st], { [d.slot]: d.id }, (x, y, col) => col ? c2.fillRect(x * 4, (y + 4) * 4, 4, 4) : c2.clearRect(x * 4, (y + 4) * 4, 4, 4), 4, st === "baby", room.species);
           }
         }
         thumb.append(cv);
@@ -1476,7 +1474,7 @@ function renderWearShop() {
       list.forEach((w) => {
         const card = shopCard(w.name, w.price, (thumb) => {
           const cv = document.createElement("canvas");
-          cv.width = cv.height = 64; cv.style.width = cv.style.height = "80px";
+          cv.width = 64; cv.height = 80; cv.style.width = "80px"; cv.style.height = "100px";
           drawSprite(cv, wearStage(room, slot), { species: room.species, wear: { [slot]: w.id } });
           thumb.append(cv);
         });
@@ -1567,12 +1565,71 @@ function renderDecor() {
   $("#floor-bg").style.background = (DECOR_BY_ID[r.floor] || DECOR_BY_ID[DEFAULT_FLOOR]).bg;
 }
 
+// ---------------- 買寵物 ----------------
+function renderPetShop() {
+  const room = state.room, grid = $("#pet-grid"), now = room.species || "mochi";
+  if (!grid.children.length) PETS_BY_PRICE.forEach((id) => {
+    const sp = SPECIES[id];
+    const card = shopCard(sp.name, sp.price, (thumb) => { // 小時候和長大後一起給大家看
+      const duo = document.createElement("div"); duo.className = "pet-duo";
+      for (const [st, px] of [["baby", 48], ["adult", 80]]) {
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = 64; cv.style.width = cv.style.height = px + "px";
+        drawSprite(cv, st, { species: id });
+        duo.append(cv);
+      }
+      thumb.append(duo);
+    });
+    card.querySelector(".season").remove();
+    card.querySelector(".owned").textContent = sp.desc;
+    card.dataset.id = id;
+    const btn = card.querySelector(".btn");
+    btn.onclick = () => buyPet(id);
+    grid.append(card);
+  });
+  grid.querySelectorAll(".shop-item").forEach((card) => {
+    const id = card.dataset.id, sp = SPECIES[id], have = ownsPet(room, id), here = id === now;
+    card.querySelector(".price").innerHTML = have ? `${sp.price ? "已經有了" : "免費"}・Lv.${petProgress(room, id).level}` : `${COIN} ${sp.price}`;
+    card.classList.toggle("current", here);
+    const btn = card.querySelector(".btn");
+    if (here) { btn.textContent = "正在養"; btn.disabled = true; btn.classList.remove("primary"); }
+    else if (have) { btn.textContent = "換成牠"; btn.disabled = false; btn.classList.add("primary"); }
+    else setBuyBtn(btn, room.coins, sp.price, "購買");
+  });
+}
+
+// 還是蛋的時候每種寵物都長一樣，要講清楚孵出來會是誰
+const petChanged = (id, { level }) => (stageOf(level).id === "egg" ? `換成${SPECIES[id].name}的蛋了，餵牠就會孵出來！` : `換成${SPECIES[id].name}了（Lv.${level}）`);
+
+async function buyPet(id) {
+  const sp = SPECIES[id], room = state.room;
+  if (ownsPet(room, id)) return setPet(id);
+  if (room.coins < sp.price) return toast(`金幣不夠，還差 ${sp.price - room.coins} 金幣`);
+  if (!(await ask(`要花 ${sp.price} 金幣買「${sp.name}」嗎？會從一顆蛋（Lv.1）開始養，服裝和家具都留著。現在的${speciesOf(room.species).name}停在 Lv.${room.level}，換回來可以接著養。`, "買！"))) return;
+  try {
+    const patch = applyBuyPet(state.room, id);
+    toast(petChanged(id, patch));
+    sfx("buy");
+    await optimistic(patch, () => state.backend.buyPet(state.roomId, id));
+  } catch (e) { toastErr(e); }
+}
+
+// 換成已經有的寵物（免費）
+function setPet(id) {
+  if (id === (state.room.species || "mochi")) return;
+  try {
+    const patch = applySetSpecies(state.room, id);
+    toast(petChanged(id, patch));
+    optimistic(patch, () => state.backend.setSpecies(state.roomId, id)).catch(toastErr);
+  } catch (e) { toastErr(e); }
+}
+
 // ---------------- 寵物種類 ----------------
-function renderSpeciesPicker(box, selected, onPick) {
-  if (box.dataset.sel === selected && box.children.length) return;
-  box.dataset.sel = selected;
+function renderSpeciesPicker(box, ids, selected, onPick) {
+  if (box.dataset.sel === selected && box.dataset.ids === ids.join()) return;
+  box.dataset.sel = selected; box.dataset.ids = ids.join();
   box.innerHTML = "";
-  SPECIES_IDS.forEach((id) => {
+  ids.forEach((id) => {
     const sp = SPECIES[id];
     const b = document.createElement("button");
     b.type = "button";
@@ -2113,7 +2170,7 @@ function renderGames() {
 
 function makePetCanvas(size = 192) {
   const cv = document.createElement("canvas");
-  cv.width = cv.height = size;
+  cv.width = size; cv.height = size * 1.25; // 上面多 4 格放帽子
   cv.className = "pet-canvas";
   const r = state.room, h = healthOf(r).id;
   drawSprite(cv, h === "dead" ? "dead" : stageOf(r.level).id, { species: r.species, weak: h === "weak", wear: r.wear });
@@ -2227,7 +2284,7 @@ async function grantPrize(prize) {
   if (p.kind === "decor") thumb.style.background = p.def.bg;
   else if (p.kind === "wear") {
     const cv = document.createElement("canvas");
-    cv.width = cv.height = 64; cv.style.width = cv.style.height = "96px";
+    cv.width = 64; cv.height = 80; cv.style.width = "80px"; cv.style.height = "100px";
     drawSprite(cv, wearStage(state.room, p.def.slot), { species: state.room.species, wear: { [p.def.slot]: p.id } });
     cv.dataset.go = "wear";
     thumb.append(cv);
@@ -2418,9 +2475,9 @@ function bind() {
   $("#btn-lv-ok").onclick = () => $("#modal-level").classList.remove("open");
   $("#btn-revive").onclick = (e) => run(e.target, async () => {
     if (state.room.coins < REVIVE_COST) throw new Error(`金幣不夠，需要 ${REVIVE_COST} 金幣（完成每日任務可以賺）`);
-    if (!(await ask(`要花 ${REVIVE_COST} 金幣讓 ${state.room.petName} 復活嗎？（等級保留，經驗值歸零）`, "復活！"))) return;
+    if (!(await ask(`要花 ${REVIVE_COST} 金幣讓 ${state.room.petName} 復活嗎？牠會變回一顆蛋（Lv.1），經驗值歸零，服裝和家具都留著。`, "復活！"))) return;
     await state.backend.revive(state.roomId);
-    toast(`${state.room.petName} 復活了！`);
+    toast(`${state.room.petName} 復活了，變回一顆蛋！餵牠就會孵出來`);
   });
 
   $("#btn-copy").onclick = async () => {
@@ -2527,6 +2584,7 @@ function bind() {
   bindRoomScroll();
   bindBackButton();
 
+  $("#btn-more-pets").onclick = () => { switchView("view-shop"); $('#shop-tabs [data-sec="pets"]').click(); };
   $("#btn-timetravel").onclick = async () => {
     const h = await state.backend.timeTravel(state.roomId, 24);
     toast(`時間過了 1 天，現在距離上次餵食 ${Math.round(h.hours / 24)} 天`);

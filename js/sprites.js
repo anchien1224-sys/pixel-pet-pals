@@ -62,6 +62,7 @@ export const SPECIES = {
   // ---------------- 麻糬怪（原本的粉紅寵物）----------------
   mochi: {
     name: "麻糬怪",
+    price: 0, // 一開始就能養
     desc: "軟綿綿的粉紅色小怪獸",
     voice: ["咕嚕～", "噗噗！", "嘿嘿"],
     body: "P",
@@ -74,6 +75,7 @@ export const SPECIES = {
         "................",
         "................",
         "................",
+        "................",
         "......KKKK......",
         "....KKppPPKK....",
         "...KppPPPPPPK...",
@@ -82,11 +84,10 @@ export const SPECIES = {
         "..KPPEEPPEEPPK..",
         "..KPCPPKKPPCPK..",
         "..KPPPPPPPPPPK..",
+        "..KPPPPPPPPPPK..",
         "..KDPPPPPPPPDK..",
         "...KDDPPPPDDK...",
         "....KKKDDKKK....",
-        "................",
-        "................",
       ],
       adult: [
         "...KK......KK...",
@@ -112,6 +113,7 @@ export const SPECIES = {
   // ---------------- 黑柴犬 ----------------
   shiba: {
     name: "黑柴犬",
+    price: 200,
     desc: "黑毛、眉毛兩點棕，尾巴捲捲",
     voice: ["汪！", "汪汪！", "嗚～", "（搖尾巴）"],
     body: "n",
@@ -131,20 +133,20 @@ export const SPECIES = {
       baby: [
         "................",
         "................",
+        "................",
         "..KK........KK..",
-        ".KNPK......KPNK.",
-        ".KNNPKKKKKKPNNK.",
-        ".KNnNNNNNNNNnNK.",
-        "KNNTNNNNNNNNTNNK",
-        "KnHEEnNNNNnHEEnK",
-        "KnEEEnNNNNnEEEnK",
-        "KTTnnWWWWWWnnTTK",
-        ".KTWWWWKKWWWWTK.",
+        "..KNK......KNK..",
+        "..KPNKKKKKKNPK..",
+        "..KNNNNNNNNNNK..",
+        ".KNNNNNNNNNNNNK.",
+        ".KNNTNNNNNNTNNK.",
+        ".KNnHEnNNnHEnNK.",
+        ".KTnEEnWWnEEnTK.",
+        ".KTTWWWKKWWWTTK.",
         "..KKWWWPPWWWKK..",
-        "..KNNKWWWWKNNKKK",
-        "..KNNNWWWWNNNKNK",
-        "..KTTKNNNNKTTKK.",
-        "...KK.KKKK.KK...",
+        "...KNWWWWWWNKKK.",
+        "...KTTNWWNTTKNK.",
+        "....KKKKKKKKKK..",
       ],
       adult: [
         ".KK..........KK.",
@@ -169,6 +171,7 @@ export const SPECIES = {
   // ---------------- 白色花枝鼠 ----------------
   rat: {
     name: "花枝鼠",
+    price: 200,
     desc: "白白胖胖、粉紅耳朵和長尾巴",
     voice: ["吱吱！", "吱～", "（洗洗臉）", "（動動鼻子）"],
     body: "W",
@@ -186,20 +189,20 @@ export const SPECIES = {
       baby: [
         "................",
         "................",
+        "................",
         "..KKK......KKK..",
-        ".KpPPK....KPPpK.",
-        ".KpPPKKKKKKPPpK.",
-        "..KKWWWWWWWWKK..",
-        ".KWWWWWWWWWWWWK.",
-        ".KWWHEWWWWHEWWK.",
-        ".KWWEEWWWWEEWWK.",
-        ".KwpWWWPPWWWpwK.",
-        "..KWWWWKKWWWWK..",
-        "..KwWWWWWWWWwK..",
-        "..KwWWWWWWWWwK..",
-        "..KPPKwwwwKPPKPK",
-        "...KKKKKKKKKKPK.",
-        "............KK..",
+        "..KPpK....KpPK..",
+        "..KPPKKKKKKPPK..",
+        "...KWWWWWWWWK...",
+        "..KWWWWWWWWWWK..",
+        "..KWWWWWWWWWWK..",
+        "..KWHEWWWWHEWK..",
+        "..KWEEWPPWEEWK..",
+        "..KwpWWKKWWpwK..",
+        "...KWWWWWWWWK...",
+        "...KwWWWWWWwK.K.",
+        "...KPPwwwwPPKPK.",
+        "....KKKKKKKKKK..",
       ],
       adult: [
         ".KKK........KKK.",
@@ -225,6 +228,7 @@ export const SPECIES = {
   // ---------------- 綠色史萊姆 ----------------
   slime: {
     name: "史萊姆",
+    price: 0, // 一開始就能養
     desc: "綠色果凍，軟Q會彈跳",
     voice: ["噗啾～", "啵！", "（晃來晃去）", "黏黏～"],
     body: "L",
@@ -243,17 +247,17 @@ export const SPECIES = {
         "................",
         "................",
         ".......KK.......",
-        "......KllK......",
-        ".....KlLLLK.....",
-        "....KlLLLLLK....",
-        "...KlLLLLLLLK...",
-        "..KlLEHLLEHLLK..",
-        "..KLLEELLEELLK..",
-        ".KLLCLLKKLLCLLK.",
-        ".KQLLLLLLLLLLQK.",
+        "......KlLK......",
+        "....KKlLLLKK....",
+        "...KllLLLLLLK...",
+        "..KllLLLLLLLLK..",
+        "..KlLLLLLLLLLK..",
+        ".KLLEHLLLLEHLLK.",
+        ".KLLEELLLLEELLK.",
+        ".KLCCLLKKLLCCLK.",
+        ".KLLLLLLLLLLlLK.",
         ".KQQLLLLLLLLQQK.",
         "..KKKKKKKKKKKK..",
-        "................",
       ],
       adult: [
         "................",
@@ -275,8 +279,370 @@ export const SPECIES = {
       ],
     },
   },
+  // ---------------- 橘貓 ----------------
+  cat: {
+    name: "貓咪",
+    price: 200,
+    desc: "橘色虎斑，尾巴翹翹",
+    voice: ["喵～", "喵嗚！", "呼嚕呼嚕", "（舔舔手）"],
+    body: "O",
+    palette: {
+      O: "#f7a64a", o: "#ffd092", T: "#c96a24", W: "#fff6e6", P: "#ff8fb1", C: "#ff8a7a", S: "#f7a64a",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        "..KK........KK..",
+        "..KOK......KOK..",
+        "..KPOKKKKKKOPK..",
+        "..KOOoTOOTOOOK..",
+        ".KOOOOOTTOOOOOK.",
+        ".KOOOOOOOOOOOOK.",
+        ".KOOHEOOOOHEOOK.",
+        ".KTOEEOPPOEEOTK.",
+        ".KOCOOWKKWOOCOK.",
+        "..KOOOWWWWOOOK..",
+        "...KOOWWWWOOKKK.",
+        "...KOOWWWWOOKTK.",
+        "...KWWKOOKWWOK..",
+        "....KKKKKKKKK...",
+      ],
+      adult: [
+        ".KK..........KK.",
+        ".KOK........KOK.",
+        ".KPOK......KOPK.",
+        ".KPOOKKKKKKOOPK.",
+        ".KOOoOTTTTOOOOK.",
+        "KOOoOOOTTOOOOOOK",
+        "KOOOOOOOOOOOOOOK",
+        "KOOHEEOOOOHEEOOK",
+        "KTOEEEOOOOEEEOTK",
+        "KOCCOOWPPWOOCCOK",
+        "KTOOOWWKKWWOOOTK",
+        ".KKOOOWWWWOOOKK.",
+        "..KOOWWWWWWOOKKK",
+        "..KTOWWWWWWOTKTK",
+        "..KWWKOOOOKWWOK.",
+        "...KKKKKKKKKKK..",
+      ],
+    },
+  },
+
+  // ---------------- 奶茶兔 ----------------
+  rabbit: {
+    name: "兔子",
+    price: 200,
+    desc: "奶茶色長耳朵，圓尾巴",
+    voice: ["啾！", "（跳跳）", "（抖抖耳朵）", "嚼嚼～"],
+    body: "B",
+    palette: {
+      B: "#e3bd94", b: "#f7dcbc", D: "#bd8f66", W: "#fff6e6", P: "#ff9fb6", C: "#ff9a9a", S: "#e3bd94",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        "...KK......KK...",
+        "..KBBK....KBBK..",
+        "..KBPK....KPBK..",
+        "..KBPKKKKKKPBK..",
+        "..KBBbbBBBBBBK..",
+        ".KBBbBBBBBBBBBK.",
+        ".KBBBBBBBBBBBBK.",
+        ".KBBHEBBBBHEBBK.",
+        ".KBBEEBPPBEEBBK.",
+        ".KBCBBWKKWBBCBK.",
+        ".KDBBBWWWWBBBDK.",
+        "..KDBWWWWWWBDKK.",
+        "..KWWKWWWWKWWWK.",
+        "...KKKKKKKKKKK..",
+      ],
+      adult: [
+        "...KK......KK...",
+        "..KBBK....KBBK..",
+        "..KBPK....KPBK..",
+        "..KBPK....KPBK..",
+        "..KBPK....KPBK..",
+        "..KBPKKKKKKPBK..",
+        "..KBBbbBBBBBBK..",
+        ".KBBbBBBBBBBBBK.",
+        ".KBHEEBBBBHEEBK.",
+        ".KBEEEBPPBEEEBK.",
+        ".KCCBBWKKWBBCCK.",
+        ".KBBBBWWWWBBBBK.",
+        "..KDBWWWWWWBDKK.",
+        ".KBBBWWWWWWBBBWK",
+        ".KWWWKWWWWKWWWWK",
+        "..KKKKKKKKKKKKK.",
+      ],
+    },
+  },
+
+  // ---------------- 企鵝 ----------------
+  penguin: {
+    name: "企鵝",
+    price: 400,
+    desc: "搖搖擺擺，小時候是灰色絨毛",
+    voice: ["呱！", "嘎嘎～", "（拍拍翅膀）", "（滑倒）"],
+    body: "W",
+    palette: {
+      N: "#3f5f9e", n: "#7394d1", A: "#a9b3c9", a: "#cfd6e4", W: "#ffffff", w: "#dbe5f2", H: "#8fb4e8",
+      O: "#ffa62b", o: "#d97a12", C: "#ffb3c1", S: "#7394d1",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        ".......KK.......",
+        ".....KKAAKK.....",
+        "....KaaAAAAK....",
+        "...KaAAAAAAAK...",
+        "..KAWWWAAWWWAK..",
+        "..KAWHEWWHEWAK..",
+        "..KAWEEOOEEWAK..",
+        "..KACWWOOWWCAK..",
+        "..KAAWWWWWWAAK..",
+        ".KAKAWWWWWWAKAK.",
+        ".KAKAWWWWWWAKAK.",
+        "..KKAAwwwwAAKK..",
+        "...KOOKKKKOOK...",
+        "....KK....KK....",
+      ],
+      adult: [
+        "................",
+        ".....KKKKKK.....",
+        "...KKnnNNNNKK...",
+        "..KNnnNNNNNNNK..",
+        "..KNnNNNNNNNNK..",
+        ".KNNWWWNNWWWNNK.",
+        ".KNWWWWWWWWWWNK.",
+        ".KNWHEEWWHEEWNK.",
+        ".KNWEEEOOEEEWNK.",
+        ".KNCCWOOOOWCCNK.",
+        ".KNNWWWooWWWNNK.",
+        "KNNKWWWWWWWWKNNK",
+        "KNKNWWWWWWWWNKNK",
+        ".KKNNwWWWWwNNKK.",
+        "..KOOOKKKKOOOK..",
+        "...KKK....KKK...",
+      ],
+    },
+  },
+
+  // ---------------- 水獺 ----------------
+  otter: {
+    name: "水獺",
+    price: 400,
+    desc: "抱著心愛的貝殼不放手",
+    voice: ["啾啾！", "嘰～", "（敲敲貝殼）", "（漂浮中）"],
+    body: "B",
+    palette: {
+      B: "#94633f", b: "#bd8a5c", W: "#f7dfbd", C: "#ff9a8a", Y: "#ffc2d1", y: "#ee7f9e", S: "#94633f",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        "..KKK......KKK..",
+        ".KBBBKKKKKKBBBK.",
+        "..KBBbbBBBBBBK..",
+        "..KBbBBBBBBBBK..",
+        "..KBBBBBBBBBBK..",
+        ".KBBHEBBBBHEBBK.",
+        ".KBBEEWKKWEEBBK.",
+        ".KBCWWWKKWWWCBK.",
+        "..KBWWWWWWWWBK..",
+        "...KBWWWWWWBK...",
+        "..KBBWWWWWWBBKK.",
+        "..KBBWWWWWWBBKBK",
+        "...KBBKKKKBBKBK.",
+        "....KK....KKKK..",
+      ],
+      adult: [
+        "................",
+        ".KKK........KKK.",
+        "KBBBKKKKKKKKBBBK",
+        "KBBBBbbBBBBBBBBK",
+        ".KBBbBBBBBBBBBK.",
+        ".KBBBBBBBBBBBBK.",
+        "KBBHEEBBBBHEEBBK",
+        "KBBEEEWKKWEEEBBK",
+        "KBCCWWWKKWWWCCBK",
+        ".KBWWWWWWWWWWBK.",
+        "..KBWWWKKWWWBK..",
+        "..KBBWWWWWWBBK..",
+        ".KBBKKKYYKKKBBK.",
+        ".KBBBKYyYyKBBBKK",
+        ".KBbBWYyYyWBBKBK",
+        "..KKKKKKKKKKKKK.",
+      ],
+    },
+  },
+
+  // ---------------- 小恐龍 ----------------
+  dino: {
+    name: "恐龍",
+    price: 400,
+    desc: "頭上有刺，露出兩顆小虎牙",
+    voice: ["嘎嗚！", "吼～", "（跺跺腳）", "嗷！"],
+    body: "T",
+    palette: {
+      T: "#4fc1bd", t: "#a5ebe0", U: "#fff0b8", D: "#2b8c93", Y: "#ffb03a", W: "#ffffff", C: "#ff9fb0", S: "#4fc1bd",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        ".......KK.......",
+        "......KYYK......",
+        "....KKYYYYKK....",
+        "...KttTTTTTTK...",
+        "..KtTTTTTTTTTK..",
+        "..KTHETTTTHETK..",
+        "..KTEETTTTEETK..",
+        "..KCTTDTTDTTCK..",
+        "..KTTTKKKKTTTK..",
+        "...KTTTWTTTTK.K.",
+        "...KTUUUUUUTKKYK",
+        "..KTTUUUUUUTTKTK",
+        "...KTTUUUUTTTTK.",
+        "....KKKKKKKKKK..",
+      ],
+      adult: [
+        ".......KK.......",
+        "...KK.KYYK.KK...",
+        "..KYYKYYYYKYYK..",
+        "..KYttTTTTTTYK..",
+        ".KTttTTTTTTTTTK.",
+        ".KTTTTTTTTTTTTK.",
+        "KTTHEETTTTHEETTK",
+        "KTTEEETTTTEEETTK",
+        "KTCCTTDTTDTTCCTK",
+        "KTTTKTTTTTTKTTTK",
+        ".KTTTKKKKKKTTTK.",
+        "..KTTTWTTWTTTKYK",
+        ".KTTUUUUUUUUTKTK",
+        ".KTTUUUUUUUUTTTK",
+        "..KTTUUUUUUTTTK.",
+        "...KKKKKKKKKKK..",
+      ],
+    },
+  },
+
+  // ---------------- 獨角獸 ----------------
+  unicorn: {
+    name: "獨角獸",
+    price: 800,
+    desc: "金色的角，彩虹鬃毛",
+    voice: ["咿～", "（閃亮亮）", "噠噠噠！", "✨"],
+    body: "W",
+    palette: {
+      W: "#fffaff", H: "#a99be8", w: "#ded5f0", Y: "#ffd84d", y: "#e8a91f", P: "#ffd3e4", M: "#ff8fc0", V: "#b48cf2", B: "#79cdf5",
+      C: "#ffb0c8", D: "#9a86c9", S: "#d9b8ff",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "................",
+        ".......K........",
+        "..KK..KYK...KK..",
+        "..KWKKKYyKKKWK..",
+        "..KPMMMVVVBWPK..",
+        "..KMMMVVVBBWWK..",
+        ".KMMVWWWVBWWWK..",
+        ".KMVHEWWWWHEWK..",
+        ".KMVEEWWWWEEWK..",
+        ".KVBCWPPPPWCWK..",
+        ".KVBWWVPPVWWK...",
+        "..KBKWWWWWWKKKK.",
+        "...KWWWWWWWWKMVK",
+        "...KDDKwwKDDKBK.",
+        "....KKKKKKKKKK..",
+      ],
+      adult: [
+        ".KK....K.....KK.",
+        ".KWK..KYK...KWK.",
+        ".KPWK.KyK..KWPK.",
+        ".KPWKKKYYKKKWPK.",
+        ".KWMMMyYYVVVWWK.",
+        "KMMMMMVVVVBBWWWK",
+        "KMMMVWWWWVBBWWWK",
+        "KMVHEEWWWWHEEWWK",
+        "KMVEEEWWWWEEEWWK",
+        "KVBCCWWWWWWCCWWK",
+        "KVBWWPPPPPPWWWK.",
+        "KVBKWPVPPVPWKKK.",
+        ".KBKWWPPPPWWKKMK",
+        "..KWWWWWWWWWWKVK",
+        "..KDDWKwwKWDDKBK",
+        "...KKKKKKKKKKKK.",
+      ],
+    },
+  },
+
+  // ---------------- 小火龍 ----------------
+  dragon: {
+    name: "小火龍",
+    price: 800,
+    desc: "會噴小火苗，翅膀還在練習飛",
+    voice: ["呼～（噴火）", "嘎啊！", "（拍翅膀）", "熱熱的～"],
+    body: "R",
+    palette: {
+      R: "#ee5242", r: "#ff9a7d", D: "#b02c3a", U: "#ffe2a0", Y: "#ffd84d", O: "#ff9a2e", V: "#a34fc4", v: "#d79af0",
+      C: "#ffb36b", S: "#ee5242",
+    },
+    sprites: {
+      egg: EGG,
+      baby: [
+        "................",
+        "...KK......KK...",
+        "...KYK....KYK...",
+        "...KYKKKKKKYK...",
+        "...KrrRRRRRRK...",
+        "..KrRRRRRRRRRK..",
+        "..KRRRRRRRRRRK..",
+        "..KRHERRRRHERK..",
+        "..KREERRRREERK..",
+        "..KCRRDRRDRRCK..",
+        ".KKRRRRKKRRRRKK.",
+        "KVvKRRRRRRRRKvVK",
+        ".KKRUUUUUUUURKK.",
+        "..KRRUUUUUURRKYK",
+        "...KRRKKKKRRRROK",
+        "....KK....KKKKK.",
+      ],
+      adult: [
+        ".KK..........KK.",
+        ".KYK........KYK.",
+        ".KYYKKKKKKKKYYK.",
+        "..KOrrRRRRRROK..",
+        "..KrrRRDDRRRRK..",
+        ".KRrRRRRRRRRRRK.",
+        ".KRHEERRRRHEERK.",
+        ".KREEERRRREEERK.",
+        "KKCCRRDRRDRRCCKK",
+        "KVKRRRRRRRRRRKVK",
+        "KvVKRRKKKKRRKVvK",
+        "KVvKRUUUUUURKvVK",
+        ".KKRRUUUUUURRKKK",
+        "..KRRUUUUUURRKYK",
+        "..KRRRUUUURRROOK",
+        "...KKKKKKKKKKKK.",
+      ],
+    },
+  },
 };
 
+// 商店「寵物」的排列順序：便宜的在前面
+export const PETS_BY_PRICE = Object.keys(SPECIES).sort((a, b) => SPECIES[a].price - SPECIES[b].price);
+export const STARTER_PETS = PETS_BY_PRICE.filter((id) => !SPECIES[id].price); // 建立房間時可以選的
 export const SPECIES_IDS = Object.keys(SPECIES);
 export function speciesOf(id) { return SPECIES[id] || SPECIES.mochi; }
 
@@ -284,6 +650,7 @@ export function speciesOf(id) { return SPECIES[id] || SPECIES.mochi; }
 //   weak=true   顏色變灰暗、眼睛半閉
 //   closed=true 閉眼（睡覺）
 //   wear={ head, face } 戴上的服裝（看 wear.js）
+//   畫布是 16×20 格的話，寵物踩在最下面，上面 4 格留給帽子和光環
 export function drawSprite(canvas, key, { weak = false, closed = false, species = "mochi", wear = null } = {}) {
   const sp = speciesOf(species);
   const rows = key === "dead" ? DEAD : sp.sprites[key];
@@ -292,7 +659,8 @@ export function drawSprite(canvas, key, { weak = false, closed = false, species 
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
-  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x * scale, y * scale, scale, scale); };
+  const room = Math.max(0, Math.floor(canvas.height / scale) - 16); // 畫布比較高時，上面多出來的排數
+  const px = (x, y, col) => { if (!col) return ctx.clearRect(x * scale, (y + room) * scale, scale, scale); ctx.fillStyle = col; ctx.fillRect(x * scale, (y + room) * scale, scale, scale); };
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
@@ -314,7 +682,12 @@ export function drawSprite(canvas, key, { weak = false, closed = false, species 
     }
     void top;
   }
-  if (key !== "dead") drawWear(rows, wear, (x, y, col) => px(x, y, weak ? desat(col) : col));
+  if (key === "dead") return;
+  const put = (x, y, col) => px(x, y, weak && col ? desat(col) : col);
+  if (key === "egg") { // 蛋每種寵物都一樣，頭飾用尖頭的戴法；有幾件會浮在空中，往下挪一點
+    const [dx, dy] = { flower: [-1, 2], starclip: [-1, 2], crown: [0, 1], sprout: [0, 1], propeller: [0, 1], sailor: [0, 1] }[wear?.head] || [0, 0];
+    drawWear(rows, wear, (x, y, col) => put(x + dx, y + dy, col), room, false, "slime");
+  } else drawWear(rows, wear, put, room, key === "baby", species);
 }
 
 function desat(hex) {

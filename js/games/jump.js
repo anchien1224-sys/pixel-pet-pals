@@ -33,12 +33,12 @@ const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Mat
 function petSprites(petCanvas) {
   const make = (flip) => {
     const c = document.createElement("canvas");
-    c.width = c.height = 16;
+    c.width = 16; c.height = 20; // 上面多 4 格放帽子
     const g = c.getContext("2d");
     g.imageSmoothingEnabled = false;
     if (flip) { g.translate(16, 0); g.scale(-1, 1); }
-    if (petCanvas) g.drawImage(petCanvas, 0, 0, 16, 16);
-    else { g.fillStyle = "#ff8fb1"; g.fillRect(2, 4, 12, 11); }
+    if (petCanvas) g.drawImage(petCanvas, 0, 0, 16, 20);
+    else { g.fillStyle = "#ff8fb1"; g.fillRect(2, 8, 12, 11); }
     return c;
   };
   return { r: make(false), l: make(true) };
@@ -247,8 +247,8 @@ export function start(root, { onScore, onEnd, petCanvas }) {
     const sq = pet.squash > 0 ? 3 : pet.vy < -150 ? -1 : 0;
     const x = Math.round(pet.x), y = Math.round(pet.y) - cy;
     const drawPet = (px) => {
-      if (pet.hit) { g.save(); g.translate(px + 8, y + 8); g.scale(1, -1); g.drawImage(img, -8, -8, 16, 16); g.restore(); }
-      else g.drawImage(img, px - (sq > 0 ? 1 : 0), y + sq, 16 + (sq > 0 ? 2 : 0), 16 - sq);
+      if (pet.hit) { g.save(); g.translate(px + 8, y + 8); g.scale(1, -1); g.drawImage(img, -8, -12, 16, 20); g.restore(); }
+      else g.drawImage(img, px - (sq > 0 ? 1 : 0), y - 4 + sq, 16 + (sq > 0 ? 2 : 0), 20 - sq);
     };
     drawPet(x);
     if (x < 0) drawPet(x + W + 8);

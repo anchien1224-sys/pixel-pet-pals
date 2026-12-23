@@ -53,8 +53,8 @@ export function start(root, { onScore, onEnd, petCanvas }) {
   const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   // 寵物圖：64px 縮成 32px（剛好一半，不會糊）
   const pet = document.createElement("canvas");
-  pet.width = pet.height = 32;
-  { const g = pet.getContext("2d"); g.imageSmoothingEnabled = false; if (petCanvas) g.drawImage(petCanvas, 0, 0, 32, 32); else { g.fillStyle = "#ff8fb1"; g.fillRect(4, 8, 24, 22); } }
+  pet.width = 32; pet.height = 40; // 上面多 8px 放帽子
+  { const g = pet.getContext("2d"); g.imageSmoothingEnabled = false; if (petCanvas) g.drawImage(petCanvas, 0, 0, 32, 40); else { g.fillStyle = "#ff8fb1"; g.fillRect(4, 16, 24, 22); } }
 
   // ---------------- 狀態 ----------------
   let state = "show", seq = [], level = 0, input = 0, coins = 0, anim = null, mood = "", moodT = 0, raf = 0, dead = false;
@@ -183,7 +183,7 @@ export function start(root, { onScore, onEnd, petCanvas }) {
     const dx = Math.round(W / 2 - w / 2) + shake, dy = fy + 1 - h - lift;
     c.save();
     if (flip) { c.translate(dx * 2 + w, 0); c.scale(-1, 1); }
-    c.drawImage(pet, dx, dy, w, h);
+    c.drawImage(pet, dx, dy - Math.round(h / 4), w, Math.round(h * 1.25));
     c.restore();
     if (hand && hand.clap !== undefined) { // 拍手：兩隻手在肚子前面
       const cx = dx + w / 2, hy = dy + 17, off = hand.clap ? 3 : 10;
