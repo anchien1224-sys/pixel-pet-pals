@@ -8,7 +8,9 @@ import { WEAR, WEAR_BY_ID } from "./wear.js";
 // ============================================================
 
 export const MAX_MEMBERS = 6;          // 我 + 最多 5 位好友
+export const MAX_ROOMS = 5;            // 一個人最多同時待在幾個房間
 export const FEED_XP = 10;             // 每張照片的經驗值
+export const FIRST_PHOTO_COINS = 10;   // 每人每天第一張照片，另外加的金幣（每個房間各算）
 export const MISSION_BONUS_XP = 5;     // 完成一個任務的經驗值
 export const MISSION_COINS = 10;       // 完成一個任務的金幣
 export const START_COINS = 20;         // 新寵物的起始金幣
@@ -71,6 +73,8 @@ export function applyFeed(room, { uid, mission = false, now = Date.now() }) {
   if (healthOf(room, now).id === "dead") throw new Error("寵物變成墓碑了，要先復活才能餵食");
   let level = room.level, xp = room.xp + FEED_XP + (mission ? MISSION_BONUS_XP : 0);
   const gained = xp - room.xp;
+  const me = room.memberInfo?.[uid] || {}, day = todayKey(now);
+  const coins = (mission ? MISSION_COINS : 0) + (me.photoDay === day ? 0 : FIRST_PHOTO_COINS);
   const oldStage = stageOf(level).id;
   let leveledUp = false;
   while (xp >= xpToNext(level)) { xp -= xpToNext(level); level++; leveledUp = true; }
@@ -78,15 +82,20 @@ export function applyFeed(room, { uid, mission = false, now = Date.now() }) {
   return {
     patch: {
       level, xp,
-      coins: room.coins + (mission ? MISSION_COINS : 0),
+      coins: room.coins + coins,
       lastFedAt: now,
       lastFedBy: uid,
       totalFeeds: (room.totalFeeds || 0) + 1,
-      // 每個人餵了幾次（動態牆只會載入最近 50 張，所以另外記）
-      memberInfo: { ...room.memberInfo, [uid]: { ...(room.memberInfo?.[uid] || {}), feeds: (room.memberInfo?.[uid]?.feeds || 0) + 1 } },
+      // 每個人餵了幾次（動態牆只會載入最近 50 張，所以另外記）、領過首張照片金幣的日期
+      memberInfo: { ...room.memberInfo, [uid]: { ...me, feeds: (me.feeds || 0) + 1, photoDay: day } },
     },
-    result: { gained, leveledUp, evolved, level, stage: stageOf(level), coins: mission ? MISSION_COINS : 0 },
+    result: { gained, leveledUp, evolved, level, stage: stageOf(level), coins },
   };
+}
+
+// 離開房間後還要留著的個人紀錄：餵食次數，和今天領過首張照片金幣沒有（不然離開再加回就能重領）
+export function keptInfo({ feeds, photoDay } = {}) {
+  return { ...(feeds ? { feeds } : {}), ...(photoDay ? { photoDay } : {}) };
 }
 
 export function applyRevive(room, { now = Date.now() } = {}) {
@@ -98,25 +107,26 @@ export function applyRevive(room, { now = Date.now() } = {}) {
 // ---------------- 每日任務 ----------------
 // 都是程式能自己檢查的事（以前是「拍天空」這種拍照任務，但亂拍也能過）
 // kind：要累計的動作；score:遊戲id 是「單場分數到多少」；goal：要做到多少
+// tier：每天從 care（照顧）、play（多玩幾場）、hard（單場挑戰）各出一題，所以不會整天都是簡單的
 // 每個人每天的進度存在 rooms/{id}/missionDone/{日期_uid} 的 prog 裡
 export const MISSION_POOL = [
-  { id: "feed1",   text: "拍照餵寵物吃 1 次飯",     kind: "feed",    goal: 1,  icon: "m-feed",  go: "feed" },
-  { id: "feed2",   text: "今天餵寵物 2 次",         kind: "feed",    goal: 2,  icon: "m-snack", go: "feed" },
-  { id: "pet5",    text: "摸摸寵物 5 下",           kind: "pet",     goal: 5,  icon: "paw",     go: "pet" },
-  { id: "pet15",   text: "摸摸寵物 15 下",          kind: "pet",     goal: 15, icon: "paw",     go: "pet" },
-  { id: "game1",   text: "玩 1 場小遊戲",           kind: "game",    goal: 1,  icon: "gamepad", go: "games" },
-  { id: "game3",   text: "玩 3 場小遊戲",           kind: "game",    goal: 3,  icon: "gamepad", go: "games" },
-  { id: "gcoin15", text: "從小遊戲賺 15 金幣",      kind: "gcoins",  goal: 15, icon: "coin",    go: "games" },
-  { id: "jump30",  text: "麻糬跳跳跳到 30 公尺",    kind: "score:jump",  goal: 30, icon: "jump",  go: "games" },
-  { id: "stack10", text: "疊疊樂疊到 10 層",        kind: "score:stack", goal: 10, icon: "stack", go: "games" },
-  { id: "simon3",  text: "跟我做過 3 關",           kind: "score:simon", goal: 3,  icon: "simon", go: "games" },
-  { id: "hoops15", text: "投籃機一場拿 15 分",      kind: "score:hoops", goal: 15, icon: "ball",  go: "games" },
-  { id: "heart2",  text: "在動態按 2 個愛心",       kind: "heart",   goal: 2,  icon: "heart",   go: "feed-list" },
-  { id: "comment1", text: "在動態留 1 則言",        kind: "comment", goal: 1,  icon: "comment", go: "feed-list" },
-  { id: "machine1", text: "玩 1 次夾娃娃機或扭蛋機", kind: "machine", goal: 1,  icon: "claw",    go: "games" },
-  { id: "wear1",   text: "幫寵物換一件衣服",        kind: "wear",    goal: 1,  icon: "hat",     go: "shop" },
-  { id: "move1",   text: "在房間「擺放」移動 1 個家具", kind: "move", goal: 1,  icon: "sofa",    go: "pet" },
+  { tier: "care", id: "feed2",    text: "今天餵寵物 2 次",          kind: "feed",    goal: 2,  icon: "m-feed",  go: "feed" },
+  { tier: "care", id: "feed3",    text: "今天餵寵物 3 次",          kind: "feed",    goal: 3,  icon: "m-snack", go: "feed" },
+  { tier: "care", id: "pet50",    text: "摸摸寵物 50 下",           kind: "pet",     goal: 50, icon: "paw",     go: "pet" },
+  { tier: "care", id: "heart3",   text: "在動態按 3 個愛心",        kind: "heart",   goal: 3,  icon: "heart",   go: "feed-list" },
+  { tier: "care", id: "comment3", text: "在動態留 3 則言",          kind: "comment", goal: 3,  icon: "comment", go: "feed-list" },
+  { tier: "care", id: "move5",    text: "在房間「擺放」移動 5 次家具", kind: "move", goal: 5,  icon: "sofa",    go: "pet" },
+  { tier: "play", id: "game4",    text: "玩 4 場小遊戲",            kind: "game",    goal: 4,  icon: "gamepad", go: "games" },
+  { tier: "play", id: "game6",    text: "玩 6 場小遊戲",            kind: "game",    goal: 6,  icon: "gamepad", go: "games" },
+  { tier: "play", id: "gcoin25",  text: "從小遊戲賺 25 金幣",       kind: "gcoins",  goal: 25, icon: "coin",    go: "games" },
+  { tier: "play", id: "gcoin40",  text: "從小遊戲賺 40 金幣",       kind: "gcoins",  goal: 40, icon: "coin",    go: "games" },
+  { tier: "hard", id: "jump80",   text: "麻糬跳跳一場跳到 80 公尺", kind: "score:jump",   goal: 80,  icon: "jump",  go: "games" },
+  { tier: "hard", id: "stack20",  text: "疊疊樂一場疊到 20 層",     kind: "score:stack",  goal: 20,  icon: "stack", go: "games" },
+  { tier: "hard", id: "simon5",   text: "跟我做一場過 5 關",        kind: "score:simon",  goal: 5,   icon: "simon", go: "games" },
+  { tier: "hard", id: "hoops30",  text: "投籃機一場拿 30 分",       kind: "score:hoops",  goal: 30,  icon: "ball",  go: "games" },
+  { tier: "hard", id: "blocks1000", text: "方塊堆堆樂一場拿 1000 分", kind: "score:blocks", goal: 1000, icon: "blocks", go: "games" },
 ];
+const MISSION_TIERS = ["care", "play", "hard"];
 
 // 這個任務的進度（prog 是 { 動作: 次數 }）
 export const missionProgress = (m, prog = {}) => Math.min(m.goal, prog[m.kind] || 0);
@@ -170,19 +180,12 @@ function hash(str) {
   return h >>> 0;
 }
 
-// 同一個房間、同一天，大家拿到的 3 個任務都一樣
+// 同一個房間、同一天，大家拿到的 3 個任務都一樣（每種 tier 一題）
 export function missionsFor(roomId, dateKey) {
-  const pool = [...MISSION_POOL];
-  let seed = hash(roomId + "|" + dateKey);
-  const out = [];
-  while (out.length < 3 && pool.length) {
-    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-    const m = pool.splice(seed % pool.length, 1)[0];
-    // 同一種動作一天只出一個（不會同時有「摸 5 下」和「摸 15 下」）；小遊戲的分數任務也只出一個
-    const group = (x) => x.kind.startsWith("score:") ? "score" : x.kind;
-    if (!out.some((o) => group(o) === group(m))) out.push(m);
-  }
-  return out;
+  return MISSION_TIERS.map((tier) => {
+    const pool = MISSION_POOL.filter((m) => m.tier === tier);
+    return pool[hash(`${roomId}|${dateKey}|${tier}`) % pool.length];
+  });
 }
 
 // ---------------- 小工具 ----------------
@@ -219,24 +222,24 @@ export function clampPos(type, x, y) {
   return { x: Math.round(clamp(x, ROOM_X_MIN, ROOM_X_MAX) * 10) / 10, y: Math.round(clamp(y, area.yMin, area.yMax) * 10) / 10 };
 }
 
-// 購買家具：扣金幣，直接擺進房間。回傳要更新的欄位
-export function applyBuy(room, { type, uid, id, now = Date.now() }) {
+// 購買家具：扣金幣，直接擺進房間（x = 玩家現在看到的位置）。回傳要更新的欄位
+export function applyBuy(room, { type, uid, id, x, now = Date.now() }) {
   const f = FURNI_BY_ID[type];
   if (!f) throw new Error("沒有這個家具");
   if (!inSeason(f.season, now)) throw new Error(`「${f.name}」是${f.season.label}限定，現在買不到喔`);
   if (room.coins < f.price) throw new Error(`金幣不夠，${f.name} 要 ${f.price} 金幣`);
   const list = furnitureOf(room);
   if (list.length >= MAX_FURNITURE) throw new Error(FULL_MSG);
-  const item = newFurniItem(type, { uid, id, now });
+  const item = newFurniItem(type, { uid, id, x, now });
   return { patch: { coins: room.coins - f.price, furniture: [...list, item] }, item };
 }
 
 const FULL_MSG = `家具最多 ${MAX_FURNITURE} 件（房間和倉庫加起來），裝不下了`;
 
-// 新家具放在房間裡隨便一個位置
-function newFurniItem(type, { uid, id, now }) {
+// 新家具放在 x；沒有指定的話，放在中間那一格隨便一個位置
+function newFurniItem(type, { uid, id, x = 25 + Math.random() * 50, now }) {
   const f = FURNI_BY_ID[type], area = AREA[f.layer];
-  const pos = clampPos(type, 25 + Math.random() * 50, f.layer === "wall" ? 40 : (area.yMin + area.yMax) / 2 + 4);
+  const pos = clampPos(type, x, f.layer === "wall" ? 40 : (area.yMin + area.yMax) / 2 + 4);
   return { id, type, ...pos, flip: false, placed: true, by: uid, at: now };
 }
 
@@ -314,6 +317,7 @@ export const GAMES = {
   jump:   { name: "麻糬跳跳",   better: "high", unit: "公尺" },
   stack:  { name: "疊疊樂",     better: "high", unit: "層" },
   simon:  { name: "跟我做",     better: "high", unit: "關" },
+  memory: { name: "記憶翻牌",   better: "high", unit: "關" },
   guess:  { name: "猜數字",     better: "low",  unit: "次猜中" },
 };
 
@@ -391,7 +395,7 @@ export function applySpend(room, cost) {
 }
 
 // 拿到獎品：家具直接擺進房間；重複的壁紙 / 地板 / 服裝、或家具滿了 → 換成金幣
-export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
+export function applyPrize(room, prize, { uid, id, x, now = Date.now() }) {
   const p = prizeInfo(prize);
   if (!p.def) throw new Error("沒有這個獎品");
   p.first = !(room.collect || {})[p.id]; // 圖鑑第一次拿到
@@ -406,7 +410,7 @@ export function applyPrize(room, prize, { uid, id, now = Date.now() }) {
   }
   const list = furnitureOf(room);
   if (list.length >= MAX_FURNITURE) return { patch: { coins: room.coins + DUP_REFUND, collect }, result: { ...p, refund: DUP_REFUND, full: true } };
-  const item = newFurniItem(p.id, { uid, id, now });
+  const item = newFurniItem(p.id, { uid, id, x, now });
   return { patch: { furniture: [...list, item], collect }, result: { ...p, item } };
 }
 

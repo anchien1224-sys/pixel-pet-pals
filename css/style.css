@@ -90,9 +90,14 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 /* 上方列 */
 .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;
   padding-top: max(12px, env(safe-area-inset-top)); background: var(--bg2); box-shadow: 0 var(--px) 0 var(--line); z-index: 2; }
-.pet-title { font-size: 18px; }
+.pet-title { font-size: 18px; position: relative; min-width: 0; margin-right: 12px; padding: 4px 8px; border: 0; background: var(--panel); cursor: pointer;
+  display: flex; align-items: center; gap: 8px; box-shadow: 0 0 0 2px var(--line); }
+.pet-title #top-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-title .lv, .pet-title .caret { flex: none; }
+.pet-title .caret { color: var(--muted); font-size: 11px; }
+.pet-title .dot { top: -4px; right: -4px; width: 10px; height: 10px; }
 .lv { color: var(--yellow); font-size: 14px; }
-.coins { background: var(--line); padding: 4px 10px; color: var(--yellow); }
+.coins { flex: none; white-space: nowrap; background: var(--line); padding: 4px 10px; color: var(--yellow); }
 
 .views { flex: 1; position: relative; overflow: hidden; }
 .view { position: absolute; inset: 0; display: none; flex-direction: column; }
@@ -111,7 +116,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .badge { position: absolute; top: 4px; right: 26%; background: var(--red); color: #fff; font-style: normal; font-size: 10px; padding: 1px 5px; }
 
 /* 寵物房間 */
-.room-box { position: relative; }
+.room-box { position: relative; isolation: isolate; } /* 擺放鈕、箭頭只在房間裡疊，不會蓋到視窗上 */
 .room-view { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .room-view::-webkit-scrollbar { display: none; }
 .room-world { position: relative; width: 200%; height: 260px; overflow: hidden; background: #352a5b; isolation: isolate; }
@@ -201,6 +206,17 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 
 /* 好友 */
 .room-code { font-size: 34px; letter-spacing: 8px; color: var(--yellow); margin: 6px 0 4px; text-shadow: 3px 3px 0 var(--line); }
+.setup-head { display: flex; justify-content: space-between; align-items: center; }
+.setup-head .btn { margin: 0 0 10px; padding: 7px 12px; }
+#demo-codes { margin: 8px 0 12px; }
+.room-row { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 8px 10px; border: 0; text-align: left; background: var(--panel); cursor: pointer; box-shadow: 0 0 0 2px var(--line); }
+.room-row.here { box-shadow: 0 0 0 2px var(--line), 0 0 0 4px var(--yellow); }
+.room-row canvas { width: 48px; height: 48px; flex: none; image-rendering: pixelated; }
+.room-row span { flex: 1; min-width: 0; }
+.room-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-row small { display: block; margin-top: 4px; font-size: 12px; }
+.room-row em { flex: none; font-style: normal; font-size: 12px; color: var(--pink); }
+.room-row.here em { color: var(--yellow); }
 .members { list-style: none; margin: 0; padding: 0; }
 .members li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .members small { color: var(--muted); margin-left: auto; font-size: 11px; }
@@ -317,6 +333,11 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .ck-got { font-size: 22px; color: var(--yellow); margin: 6px 0; }
 
 /* 圖鑑 */
+.book-box { display: flex; flex-direction: column; overflow: hidden; height: 92%; }
+.book-head { flex: none; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.book-head h3 { margin: 0; }
+.book-head .btn { margin: 0; padding: 7px 12px; }
+.book-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 3px 3px; }
 .book-total { font-size: 16px; color: var(--yellow); margin: 8px 0 2px; }
 .book-sec h3 { display: flex; justify-content: space-between; margin-top: 16px; }
 .book-sec h3 small { color: var(--muted); font-size: 13px; }
@@ -447,6 +468,43 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .sm-act.down { transform: translateY(3px); box-shadow: inset 0 -3px 0 var(--d), 0 0 0 3px var(--line); }
 .sm-pad.lock .sm-act { filter: saturate(.55) brightness(.8); }
 .sm-pad.lock .sm-act.lit { filter: none; }
+
+/* 記憶翻牌 */
+.mm-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+.mm-top { display: flex; align-items: center; gap: 16px; }
+.mm-pet { flex: none; width: 64px; height: 64px; image-rendering: pixelated; }
+.mm-pet.hop { animation: mm-hop .45s steps(5); }
+.mm-pet.shake { animation: mm-shake .3s steps(4); }
+@keyframes mm-hop { 40% { transform: translateY(-10px); } }
+@keyframes mm-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.mm-say { position: relative; flex: 1; min-height: 48px; display: flex; align-items: center; padding: 8px 12px; font-size: 17px; line-height: 1.3; color: #1a1423; background: #fff6e6; box-shadow: 0 0 0 3px var(--line); }
+.mm-say::before { content: ""; position: absolute; left: -9px; top: 50%; width: 9px; height: 9px; margin-top: -5px; background: #fff6e6; box-shadow: -3px 0 0 var(--line), 0 3px 0 var(--line), 0 -3px 0 var(--line); }
+.mm-info { display: flex; justify-content: space-between; align-items: center; font-size: 17px; }
+.mm-lv { color: #ff8fb1; }
+.mm-left.low { color: #ff8a8a; }
+.mm-coins { color: var(--yellow); }
+.mm-coins::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; background: var(--yellow); box-shadow: inset -3px -3px 0 #c99a1e, 0 0 0 2px var(--line); }
+.mm-pips { display: flex; gap: 4px; }
+.mm-pips i { flex: 1; height: 8px; background: #3d335f; box-shadow: 0 0 0 2px var(--line); }
+.mm-pips i.on { background: #ff8fb1; }
+.mm-stage { flex: 1; min-height: 0; margin-top: 4px; display: grid; place-content: center; overflow: hidden; }
+.mm-board { display: grid; gap: 8px; }
+.mm-card { all: unset; box-sizing: border-box; display: grid; place-items: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  border: 3px solid var(--line); box-shadow: inset 0 0 0 3px #ffb3ca, inset 0 -8px 0 #c9557c;
+  background: repeating-conic-gradient(#ff8fb1 0 25%, #f27fa3 0 50%) 0 0 / 16px 16px; animation: mm-deal .2s steps(4) backwards; }
+.mm-card canvas { width: 92%; height: 92%; visibility: hidden; }
+.mm-card.ready { animation: none; }
+.mm-card.up { background: #d5e9ff; box-shadow: inset 0 0 0 3px #fff6e6, inset 0 -6px 0 #9fbfe4; }
+.mm-card.up canvas { visibility: visible; }
+.mm-card.up.bad { background: #ffc9c9; box-shadow: inset 0 0 0 3px #ff5d73; }
+.mm-card.up.done { background: #ffeeb0; box-shadow: inset 0 0 0 3px var(--yellow), inset 0 -6px 0 #e0a82e; cursor: default; }
+.mm-card.up.peek { filter: brightness(.75); }
+.mm-card.turn { animation: mm-turn .18s linear; }
+.mm-card.cheer { animation: mm-hop .4s steps(5) backwards; }
+.mm-card:focus-visible { outline: 3px solid var(--yellow); outline-offset: 1px; }
+@keyframes mm-deal { from { opacity: 0; transform: translateY(-16px); } }
+@keyframes mm-turn { 45% { transform: scaleX(.05); } 55% { transform: scaleX(.05); } }
+@media (prefers-reduced-motion: reduce) { .mm-card, .mm-card.turn, .mm-card.cheer, .mm-pet.hop, .mm-pet.shake { animation: none; } }
 .jp-side.on { background: rgba(255, 143, 177, .5); color: #fff; }
 .hp-wrap { flex: 1; display: grid; place-items: center; position: relative; min-height: 0; }
 .hp-canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; box-shadow: 0 0 0 var(--px) var(--line); }

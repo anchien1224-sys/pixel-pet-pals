@@ -51,12 +51,12 @@
   <!-- 建立 / 加入房間 -->
   <section id="screen-setup" class="screen">
     <div class="scroll pad">
-      <h2 class="title">歡迎！</h2>
-      <div class="panel">
+      <div class="setup-head"><h2 class="title" id="setup-title">歡迎！</h2><button class="btn hidden" id="setup-back">返回</button></div>
+      <div class="panel" id="setup-name-panel">
         <label class="label">你的暱稱</label>
         <input id="setup-name" maxlength="12" placeholder="例如：小明" />
       </div>
-      <div class="panel">
+      <div class="panel" id="setup-create-panel">
         <h3><i class="ic ic-egg"></i> 領養一顆新蛋</h3>
         <label class="label">想養哪一種？</label>
         <div class="species-pick" id="setup-species"></div>
@@ -64,20 +64,21 @@
         <input id="setup-pet" maxlength="10" placeholder="例如：麻糬" />
         <button class="btn primary wide" id="btn-create">建立房間</button>
       </div>
-      <div class="panel">
+      <div class="panel" id="setup-join-panel">
         <h3><i class="ic ic-friends"></i> 加入好友的房間</h3>
         <label class="label">房間代碼（6 碼）</label>
         <input id="setup-code" maxlength="6" placeholder="ABC123" class="code-input" autocapitalize="characters" />
+        <div class="hidden" id="demo-codes"><p class="tiny">試玩版沒有真的好友，點一個代碼試試看：</p><div class="chips"></div></div>
         <button class="btn wide" id="btn-join">加入</button>
       </div>
-      <button class="btn ghost wide" data-action="logout">登出</button>
+      <button class="btn ghost wide" id="setup-logout" data-action="logout">登出</button>
     </div>
   </section>
 
   <!-- 主畫面 -->
   <section id="screen-main" class="screen">
     <header class="topbar">
-      <div class="pet-title"><span id="top-name">—</span> <span class="lv" id="top-lv">Lv.1</span></div>
+      <button class="pet-title" id="btn-rooms" aria-label="切換房間"><span id="top-name">—</span> <span class="lv" id="top-lv">Lv.1</span><span class="caret">▼</span><i class="dot hidden" id="rooms-dot"></i></button>
       <div class="coins"><i class="ic ic-coin coin"></i> <span id="top-coins">0</span></div>
     </header>
 
@@ -123,7 +124,8 @@
             </div>
             <button class="btn primary wide big-btn" id="btn-feed"><i class="ic ic-camera"></i> 拍照餵食</button>
             <button class="btn danger wide big-btn hidden" id="btn-revive"><i class="ic ic-star"></i> 花 50 金幣復活</button>
-            <p class="tiny center" id="feed-hint">每張照片 +10 經驗值。每日任務做到就自動完成，各 +5 經驗值、+10 金幣</p>
+            <button class="btn wide" id="btn-book"><i class="ic ic-book"></i> 圖鑑 <span id="book-count"></span></button>
+            <p class="tiny center" id="feed-hint">每張照片 +10 經驗值，每日第一張另外 +10 金幣</p>
           </div>
         </div>
       </div>
@@ -150,7 +152,7 @@
             <h3><i class="ic ic-star"></i> 遊戲規則</h3>
             <ul>
               <li>達成成就可以領金幣，整個房間一起解鎖，領一次就好</li>
-              <li>上傳照片就能餵食寵物，每張 +10 經驗值</li>
+              <li>上傳照片就能餵食寵物，每張 +10 經驗值。每人每天第一張另外 +10 金幣</li>
               <li>經驗值滿了會升級：Lv.1 蛋 → Lv.3 幼年 → Lv.6 成年</li>
               <li>超過 3 天沒人餵，寵物會變虛弱</li>
               <li>超過 7 天沒人餵，會變成墓碑，要花 50 金幣復活</li>
@@ -186,7 +188,6 @@
             <button class="chip" data-sec="season"><i class="ic ic-tree"></i> <span>季節限定</span></button>
             <button class="chip" data-sec="decor"><i class="ic ic-brick"></i> 壁紙地板</button>
             <button class="chip" data-sec="wear"><i class="ic ic-hat"></i> 服裝</button>
-            <button class="chip" data-sec="book"><i class="ic ic-book"></i> 圖鑑</button>
           </div>
           <div class="shop-sec" id="sec-furni"><div class="shop-grid" id="shop-grid"></div></div>
           <div class="shop-sec hidden" id="sec-season">
@@ -207,11 +208,6 @@
             <div class="shop-grid" id="wear-face-grid"></div>
             <p class="tiny">有些服裝只有扭蛋機轉得到，轉到了就會出現在這裡。</p>
           </div>
-          <div class="shop-sec hidden" id="sec-book">
-            <p class="book-total" id="book-total"></p>
-            <p class="tiny">拿過的東西都會記在這裡（收起來、賣掉也算）。還沒拿到的是黑影，看看要去哪裡找吧！</p>
-            <div id="book-list"></div>
-          </div>
           <div class="panel">
             <h3><i class="ic ic-box"></i> 倉庫</h3>
             <div id="storage-list"></div>
@@ -229,6 +225,7 @@
               <button class="btn" id="btn-copy">複製代碼</button>
               <button class="btn primary" id="btn-share">分享邀請連結</button>
             </div>
+            <button class="btn wide" id="btn-rooms2">切換或加入其他房間</button>
           </div>
           <div class="panel">
             <h3><i class="ic ic-friends"></i> 成員 <span id="member-count"></span></h3>
@@ -352,6 +349,29 @@
       <div id="storage-modal-list" class="storage-modal-list"></div>
       <div class="btn-row">
         <button class="btn primary" id="btn-storage-close">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 我的房間（點左上角的寵物名字打開） -->
+  <div class="modal" id="modal-rooms">
+    <div class="modal-box">
+      <h3><i class="ic ic-friends"></i> 我的房間 <span id="rooms-count"></span></h3>
+      <div id="rooms-list"></div>
+      <p class="tiny" id="rooms-tip"></p>
+      <button class="btn primary wide" id="btn-rooms-add">＋ 加入或建立房間</button>
+      <button class="btn wide" id="btn-rooms-close">關閉</button>
+    </div>
+  </div>
+
+  <!-- 圖鑑（寵物頁打開） -->
+  <div class="modal" id="modal-book">
+    <div class="modal-box book-box">
+      <div class="book-head"><h3><i class="ic ic-book"></i> 圖鑑</h3><button class="btn" id="btn-book-close">關閉</button></div>
+      <div class="book-scroll">
+        <p class="book-total" id="book-total"></p>
+        <p class="tiny">拿過的東西都會記在這裡（收起來、賣掉也算）。還沒拿到的是黑影，看看要去哪裡找吧！</p>
+        <div id="book-list"></div>
       </div>
     </div>
   </div>
