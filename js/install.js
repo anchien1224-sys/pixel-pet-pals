@@ -1,14 +1,11 @@
 // ============================================================
-//  加到手機桌面
-//  Android（Chrome）：直接跳出系統的安裝視窗
-//  iPhone：蘋果不開放網頁自己加，所以顯示圖文教學
+//  怎麼加到手機桌面：iPhone 和 Android 的圖文教學
 //  已經從桌面打開的話，按鈕（.install-entry）會自動藏起來
 // ============================================================
 
 import { ic } from "./icons.js";
 
 const ua = navigator.userAgent;
-const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(ua);
 const inApp = /Line\/|FBAN|FBAV|Instagram/i.test(ua); // LINE 這類 App 內建的瀏覽器加不了
 const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
@@ -29,18 +26,11 @@ const STEPS = {
   ],
 };
 
-let promptEvent = null; // Android 才有：可以直接跳安裝視窗
-// 檔案一載入就要開始等，晚了會錯過
-if (isAndroid) addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); promptEvent = e; });
-
-// opts：toast(文字)、isGuest()、isDemo()
-export function initInstall({ toast, isGuest, isDemo }) {
+// opts：isGuest()、isDemo()
+export function initInstall({ isGuest, isDemo }) {
   const $ = (s) => document.querySelector(s);
   const entries = document.querySelectorAll(".install-entry");
-  const refresh = (installed) => entries.forEach((el) => el.classList.toggle("hidden", installed || standalone()));
-  refresh(false);
-
-  addEventListener("appinstalled", () => { promptEvent = null; refresh(true); $("#modal-install").classList.remove("open"); toast("加好了！到手機桌面找找看"); });
+  entries.forEach((el) => el.classList.toggle("hidden", standalone()));
 
   function showSteps(os) {
     document.querySelectorAll("#install-tabs .btn").forEach((b) => {
@@ -52,12 +42,6 @@ export function initInstall({ toast, isGuest, isDemo }) {
   }
 
   function open() {
-    if (promptEvent) {
-      const e = promptEvent;
-      promptEvent = null; // 一個事件只能用一次，取消的話下次改看教學
-      e.prompt();
-      return;
-    }
     $("#install-inapp").classList.toggle("hidden", !inApp);
     $("#install-demo").classList.toggle("hidden", !isDemo());
     showSteps(isAndroid ? "android" : "ios");

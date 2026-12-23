@@ -88,7 +88,7 @@ async function boot() {
   if (demo) { $("#btn-google").classList.add("hidden"); $("#btn-guest").textContent = "開始試玩"; $("#guest-hint").classList.add("hidden"); }
   if (/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) $("#inapp-warning").classList.remove("hidden");
 
-  initInstall({ toast, isGuest: () => !demo && !!state.user?.isAnon, isDemo: () => demo });
+  initInstall({ isGuest: () => !demo && !!state.user?.isAnon, isDemo: () => demo });
 
   const joinCode = new URLSearchParams(location.search).get("join");
   if (joinCode) $("#setup-code").value = state.joinCode = joinCode.trim().toUpperCase();

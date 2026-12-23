@@ -51,7 +51,7 @@ pixel-pet-pals/
 │   │   ├── claw.js         ← 夾娃娃機
 │   │   ├── gacha.js        ← 扭蛋機
 │   │   └── pixel.js        ← 像素畫工具（點陣字、像素圓，讓機台畫面不糊）
-│   ├── install.js          ← 「加到手機桌面」按鈕和教學
+│   ├── install.js          ← 「怎麼加到手機桌面」的教學
 │   ├── app.js              ← 畫面邏輯
 │   ├── backend-firebase.js ← Firebase 連線
 │   └── backend-local.js    ← 本機試玩模式（還沒設定 Firebase 時使用）
