@@ -20,6 +20,7 @@ import * as hoopsGame from "./games/hoops.js";
 import * as jumpGame from "./games/jump.js";
 import * as stackGame from "./games/stack.js";
 import * as simonGame from "./games/simon.js";
+import { initInstall } from "./install.js";
 import * as memoryGame from "./games/memory.js";
 import * as guessGame from "./games/guess.js";
 import * as clawGame from "./games/claw.js";
@@ -86,6 +87,8 @@ async function boot() {
   $("#mode-text").innerHTML = demo ? "本機試玩模式（資料只存在這台裝置）" : `已連線 Firebase ${ic("check")}`;
   if (demo) { $("#btn-google").classList.add("hidden"); $("#btn-guest").textContent = "開始試玩"; $("#guest-hint").classList.add("hidden"); }
   if (/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) $("#inapp-warning").classList.remove("hidden");
+
+  initInstall({ isGuest: () => !demo && !!state.user?.isAnon, isDemo: () => demo });
 
   const joinCode = new URLSearchParams(location.search).get("join");
   if (joinCode) $("#setup-code").value = state.joinCode = joinCode.trim().toUpperCase();
@@ -2329,6 +2332,7 @@ function bindBackButton() {
     [open("#modal-checkin"), shut("#modal-checkin")],
     [open("#modal-storage"), shut("#modal-storage")],
     [open("#modal-rooms"), shut("#modal-rooms")],
+    [open("#modal-install"), shut("#modal-install")],
     [open("#modal-book"), shut("#modal-book")],
     [open("#modal-feed"), shut("#modal-feed")],
     [open("#cam"), closeCamera],
