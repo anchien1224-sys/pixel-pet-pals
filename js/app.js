@@ -20,6 +20,7 @@ import * as hoopsGame from "./games/hoops.js";
 import * as jumpGame from "./games/jump.js";
 import * as stackGame from "./games/stack.js";
 import * as simonGame from "./games/simon.js";
+import * as memoryGame from "./games/memory.js";
 import * as guessGame from "./games/guess.js";
 import * as clawGame from "./games/claw.js";
 import * as gachaGame from "./games/gacha.js";
@@ -1877,8 +1878,8 @@ function onPetTap() {
 }
 
 // ---------------- 小遊戲 ----------------
-const GAME_MODULES = { blocks: blocksGame, hoops: hoopsGame, jump: jumpGame, stack: stackGame, simon: simonGame, guess: guessGame, claw: clawGame, gacha: gachaGame };
-const GAME_ICONS = { blocks: ic("blocks"), hoops: ic("ball"), jump: ic("jump"), stack: ic("stack"), simon: ic("simon"), guess: ic("question"), claw: ic("claw"), gacha: ic("gacha") };
+const GAME_MODULES = { blocks: blocksGame, hoops: hoopsGame, jump: jumpGame, stack: stackGame, simon: simonGame, memory: memoryGame, guess: guessGame, claw: clawGame, gacha: gachaGame };
+const GAME_ICONS = { blocks: ic("blocks"), hoops: ic("ball"), jump: ic("jump"), stack: ic("stack"), simon: ic("simon"), memory: ic("cards"), guess: ic("question"), claw: ic("claw"), gacha: ic("gacha") };
 const COLLECTION = { claw: CLAW_PRIZES, gacha: GACHA_PRIZES };
 let gameRun = null, gameId = null, gameCoinsToday = 0;
 
@@ -1889,7 +1890,7 @@ async function loadGameCoins() {
 
 function bestText(id, rec) {
   if (!rec) return "還沒有紀錄";
-  return id === "guess" ? `${rec.score} 次猜中` : id === "jump" ? `${rec.score} 公尺` : id === "stack" ? `${rec.score} 層` : id === "simon" ? `過了 ${rec.score} 關` : `${rec.score} 分`;
+  return id === "guess" ? `${rec.score} 次猜中` : id === "jump" ? `${rec.score} 公尺` : id === "stack" ? `${rec.score} 層` : id === "simon" || id === "memory" ? `過了 ${rec.score} 關` : `${rec.score} 分`;
 }
 
 function renderGames() {
@@ -1959,8 +1960,8 @@ function openGame(id) {
     });
     return;
   }
-  const label = id === "guess" ? "猜了" : id === "jump" ? "高度" : id === "stack" ? "疊了" : id === "simon" ? "過了" : "分數";
-  const unit = id === "guess" ? " 次" : id === "jump" ? " 公尺" : id === "stack" ? " 層" : id === "simon" ? " 關" : "";
+  const label = id === "guess" ? "猜了" : id === "jump" ? "高度" : id === "stack" ? "疊了" : id === "simon" || id === "memory" ? "過了" : "分數";
+  const unit = id === "guess" ? " 次" : id === "jump" ? " 公尺" : id === "stack" ? " 層" : id === "simon" || id === "memory" ? " 關" : "";
   gameRun = mod.start(body, {
     onScore: (n) => ($(".game-score").innerHTML = `${label} <b id="game-score">${n}${unit}</b>`),
     onEnd: (r) => setTimeout(() => endGame(r), 500),
