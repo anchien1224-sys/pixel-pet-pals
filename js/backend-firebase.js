@@ -16,7 +16,7 @@ import {
 import {
   newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, MAX_MEMBERS,
   applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward,
-  applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward,
+  applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, keptInfo,
 } from "./game.js";
 
 export class FirebaseBackend {
@@ -73,7 +73,7 @@ export class FirebaseBackend {
       if (!(await getDoc(doc(this.db, "rooms", code))).exists()) break;
     }
     await setDoc(doc(this.db, "rooms", code), newRoomData({ petName, uid: this.user.uid, name: myName, species }));
-    await this.saveProfile({ roomId: code, name: myName });
+    await this.saveProfile({ roomId: code, rooms: arrayUnion(code), name: myName });
     return code;
   }
 
@@ -86,12 +86,16 @@ export class FirebaseBackend {
       const room = snap.data();
       if (room.members.includes(this.user.uid)) return;
       if (room.members.length >= MAX_MEMBERS) throw new Error(`房間已經滿了（最多 ${MAX_MEMBERS} 人）`);
+      // 以前待過這個房間的話，餵食次數接著算
+      const kept = keptInfo(room.memberInfo?.[this.user.uid]);
       tx.update(ref, {
         members: arrayUnion(this.user.uid),
-        [`memberInfo.${this.user.uid}`]: { name: myName, joinedAt: Date.now() },
+        [`memberInfo.${this.user.uid}`]: { name: myName, joinedAt: Date.now(), ...kept },
       });
     });
-    await this.saveProfile({ roomId: code, name: myName });
+    // 手機裡可能還存著「我已離開」的舊房間資料，先更新成最新的，不然一進房間就會被當成不是成員
+    await getDoc(ref);
+    await this.saveProfile({ roomId: code, rooms: arrayUnion(code), name: myName });
     return code;
   }
 
@@ -100,34 +104,48 @@ export class FirebaseBackend {
     await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.guest`]: guest });
   }
 
-  // 把別的成員移出房間（例如重複加入的帳號）
+  // 把成員移出房間（例如重複加入的帳號）。名字、頭像這些都清掉，只留下 keptInfo 那幾項，加回來時接著算
   async removeMember(roomId, uid) {
-    await updateDoc(doc(this.db, "rooms", roomId), {
-      members: arrayRemove(uid),
-      [`memberInfo.${uid}`]: deleteField(),
-    });
+    const gone = Object.fromEntries(["name", "joinedAt", "guest", "avatar"].map((k) => [`memberInfo.${uid}.${k}`, deleteField()]));
+    await updateDoc(doc(this.db, "rooms", roomId), { members: arrayRemove(uid), ...gone });
   }
 
-  async leaveRoom(roomId) {
-    await updateDoc(doc(this.db, "rooms", roomId), {
-      members: arrayRemove(this.user.uid),
-      [`memberInfo.${this.user.uid}`]: deleteField(),
-    });
-    await this.saveProfile({ roomId: null });
+  // nextId：離開後要改看哪個房間（沒有別的房間就是 null）
+  async leaveRoom(roomId, nextId = null) {
+    await this.removeMember(roomId, this.user.uid);
+    await this.forgetRoom(roomId, nextId);
+  }
+
+  // ---------- 我的房間清單（存在自己的 users 資料裡：rooms 是全部，roomId 是現在看的那個）----------
+  async openRoom(roomId) { await this.saveProfile({ roomId, rooms: arrayUnion(roomId) }); }
+  async forgetRoom(roomId, nextId = null) { await this.saveProfile({ roomId: nextId, rooms: arrayRemove(roomId) }); }
+  // 一次讀好幾個房間的現況。fresh = false 表示沒網路、讀到的是手機裡存的舊資料；room = null 表示房間不存在
+  async peekRooms(ids) {
+    return Promise.all(ids.map(async (id) => {
+      try {
+        const s = await getDoc(doc(this.db, "rooms", id));
+        return { id, room: s.exists() ? { id, ...s.data() } : null, fresh: !s.metadata.fromCache };
+      } catch { return { id, room: null, fresh: false }; }
+    }));
   }
 
   async updateRoom(roomId, patch) {
     await updateDoc(doc(this.db, "rooms", roomId), patch);
   }
 
-  async setMyName(roomId, name) {
+  // 改我在每個房間裡的資料。第一個是現在的房間，失敗要讓使用者知道；其他房間改不到（例如已被移出）就算了
+  async _updateMe(roomIds, patch) {
+    const [cur, ...others] = roomIds.map((id) => updateDoc(doc(this.db, "rooms", id), patch));
+    await Promise.all([cur, Promise.allSettled(others)]);
+  }
+  async setMyName(roomIds, name) {
     await this.saveProfile({ name });
-    if (roomId) await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.name`]: name });
+    await this._updateMe(roomIds, { [`memberInfo.${this.user.uid}.name`]: name });
   }
   // 頭像（很小的像素圖，直接存成文字）；null = 拿掉
-  async setMyAvatar(roomId, avatar) {
+  async setMyAvatar(roomIds, avatar) {
     await this.saveProfile({ avatar: avatar || null });
-    if (roomId) await updateDoc(doc(this.db, "rooms", roomId), { [`memberInfo.${this.user.uid}.avatar`]: avatar || deleteField() });
+    await this._updateMe(roomIds, { [`memberInfo.${this.user.uid}.avatar`]: avatar || deleteField() });
   }
 
   watchRoom(roomId, cb, onError) {
@@ -233,11 +251,11 @@ export class FirebaseBackend {
   }
 
   // ---------- 家具 ----------
-  async buyFurniture(roomId, type) {
+  async buyFurniture(roomId, type, x) {
     const ref = doc(this.db, "rooms", roomId);
     return runTransaction(this.db, async (tx) => {
       const snap = await tx.get(ref);
-      const { patch, item } = applyBuy(snap.data(), { type, uid: this.user.uid, id: randomCode(8) });
+      const { patch, item } = applyBuy(snap.data(), { type, uid: this.user.uid, id: randomCode(8), x });
       tx.update(ref, patch);
       return item;
     });
@@ -267,11 +285,11 @@ export class FirebaseBackend {
 
   // ---------- 夾娃娃機 / 扭蛋機 ----------
   spendCoins(roomId, cost) { return this._roomTx(roomId, (r) => applySpend(r, cost)); }
-  async grantPrize(roomId, prize) {
+  async grantPrize(roomId, prize, x) {
     const ref = doc(this.db, "rooms", roomId);
     return runTransaction(this.db, async (tx) => {
       const snap = await tx.get(ref);
-      const { patch, result } = applyPrize(snap.data(), prize, { uid: this.user.uid, id: randomCode(8) });
+      const { patch, result } = applyPrize(snap.data(), prize, { uid: this.user.uid, id: randomCode(8), x });
       tx.update(ref, patch);
       return result;
     });

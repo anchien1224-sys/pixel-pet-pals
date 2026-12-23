@@ -90,9 +90,14 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 /* 上方列 */
 .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;
   padding-top: max(12px, env(safe-area-inset-top)); background: var(--bg2); box-shadow: 0 var(--px) 0 var(--line); z-index: 2; }
-.pet-title { font-size: 18px; }
+.pet-title { font-size: 18px; position: relative; min-width: 0; margin-right: 12px; padding: 4px 8px; border: 0; background: var(--panel); cursor: pointer;
+  display: flex; align-items: center; gap: 8px; box-shadow: 0 0 0 2px var(--line); }
+.pet-title #top-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-title .lv, .pet-title .caret { flex: none; }
+.pet-title .caret { color: var(--muted); font-size: 11px; }
+.pet-title .dot { top: -4px; right: -4px; width: 10px; height: 10px; }
 .lv { color: var(--yellow); font-size: 14px; }
-.coins { background: var(--line); padding: 4px 10px; color: var(--yellow); }
+.coins { flex: none; white-space: nowrap; background: var(--line); padding: 4px 10px; color: var(--yellow); }
 
 .views { flex: 1; position: relative; overflow: hidden; }
 .view { position: absolute; inset: 0; display: none; flex-direction: column; }
@@ -111,7 +116,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .badge { position: absolute; top: 4px; right: 26%; background: var(--red); color: #fff; font-style: normal; font-size: 10px; padding: 1px 5px; }
 
 /* 寵物房間 */
-.room-box { position: relative; }
+.room-box { position: relative; isolation: isolate; } /* 擺放鈕、箭頭只在房間裡疊，不會蓋到視窗上 */
 .room-view { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .room-view::-webkit-scrollbar { display: none; }
 .room-world { position: relative; width: 200%; height: 260px; overflow: hidden; background: #352a5b; isolation: isolate; }
@@ -201,6 +206,17 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 
 /* 好友 */
 .room-code { font-size: 34px; letter-spacing: 8px; color: var(--yellow); margin: 6px 0 4px; text-shadow: 3px 3px 0 var(--line); }
+.setup-head { display: flex; justify-content: space-between; align-items: center; }
+.setup-head .btn { margin: 0 0 10px; padding: 7px 12px; }
+#demo-codes { margin: 8px 0 12px; }
+.room-row { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 8px 10px; border: 0; text-align: left; background: var(--panel); cursor: pointer; box-shadow: 0 0 0 2px var(--line); }
+.room-row.here { box-shadow: 0 0 0 2px var(--line), 0 0 0 4px var(--yellow); }
+.room-row canvas { width: 48px; height: 48px; flex: none; image-rendering: pixelated; }
+.room-row span { flex: 1; min-width: 0; }
+.room-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-row small { display: block; margin-top: 4px; font-size: 12px; }
+.room-row em { flex: none; font-style: normal; font-size: 12px; color: var(--pink); }
+.room-row.here em { color: var(--yellow); }
 .members { list-style: none; margin: 0; padding: 0; }
 .members li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .members small { color: var(--muted); margin-left: auto; font-size: 11px; }
@@ -317,6 +333,11 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .ck-got { font-size: 22px; color: var(--yellow); margin: 6px 0; }
 
 /* 圖鑑 */
+.book-box { display: flex; flex-direction: column; overflow: hidden; height: 92%; }
+.book-head { flex: none; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.book-head h3 { margin: 0; }
+.book-head .btn { margin: 0; padding: 7px 12px; }
+.book-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 3px 3px; }
 .book-total { font-size: 16px; color: var(--yellow); margin: 8px 0 2px; }
 .book-sec h3 { display: flex; justify-content: space-between; margin-top: 16px; }
 .book-sec h3 small { color: var(--muted); font-size: 13px; }
