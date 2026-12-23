@@ -317,6 +317,7 @@ export const GAMES = {
   jump:   { name: "麻糬跳跳",   better: "high", unit: "公尺" },
   stack:  { name: "疊疊樂",     better: "high", unit: "層" },
   simon:  { name: "跟我做",     better: "high", unit: "關" },
+  memory: { name: "記憶翻牌",   better: "high", unit: "關" },
   guess:  { name: "猜數字",     better: "low",  unit: "次猜中" },
 };
 
