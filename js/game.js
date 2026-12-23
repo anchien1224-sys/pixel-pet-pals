@@ -1,6 +1,6 @@
 import { FURNITURE, FURNI_BY_ID, MAX_FURNITURE, AREA, inSeason } from "./furniture.js";
 import { DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "./decor.js";
-import { SPECIES } from "./sprites.js";
+import { SPECIES, STARTER_PETS } from "./sprites.js";
 import { WEAR, WEAR_BY_ID } from "./wear.js";
 // ============================================================
 //  遊戲規則（純邏輯，不碰畫面也不碰資料庫）
@@ -50,7 +50,8 @@ export function healthOf(room, now = Date.now()) {
 export function newRoomData({ petName, uid, name, species = "mochi", now = Date.now() }) {
   return {
     petName,
-    species: SPECIES[species] ? species : "mochi",
+    species: STARTER_PETS.includes(species) ? species : "mochi", // 其他寵物要用金幣買
+    petsOwned: [],
     wall: DEFAULT_WALL,
     floor: DEFAULT_FLOOR,
     decorOwned: [],
@@ -101,7 +102,8 @@ export function keptInfo({ feeds, photoDay } = {}) {
 export function applyRevive(room, { now = Date.now() } = {}) {
   if (healthOf(room, now).id !== "dead") throw new Error("寵物還活著喔！");
   if (room.coins < REVIVE_COST) throw new Error(`金幣不夠，需要 ${REVIVE_COST} 金幣`);
-  return { coins: room.coins - REVIVE_COST, xp: 0, lastFedAt: now, revives: (room.revives || 0) + 1 };
+  // 復活後從蛋重新養；topLevel 記住養到過的最高等級，成就才不會倒退
+  return { coins: room.coins - REVIVE_COST, level: 1, xp: 0, topLevel: bestLevel(room), lastFedAt: now, revives: (room.revives || 0) + 1 };
 }
 
 // ---------------- 每日任務 ----------------
@@ -306,7 +308,41 @@ export function applySetWear(room, slot, id) {
 
 export function applySetSpecies(room, species) {
   if (!SPECIES[species]) throw new Error("沒有這種寵物");
-  return { species };
+  if (!ownsPet(room, species)) throw new Error(`還沒有${SPECIES[species].name}，要先到商店買`);
+  return { petsOwned: petsOwned(room), ...switchPet(room, species) };
+}
+
+// ---------------- 用金幣買寵物 ----------------
+// 每隻寵物的等級、經驗值分開算：換走時記下來，換回來接著養；沒養過的從蛋（Lv.1）開始
+// 服裝、家具、金幣、名字是房間的，換寵物不會變
+export function petProgress(room, id) {
+  if (id === (room.species || "mochi")) return { level: room.level, xp: room.xp };
+  return room.petLevels?.[id] || { level: 1, xp: 0 };
+}
+function switchPet(room, id) {
+  if (healthOf(room).id === "dead") throw new Error("寵物變成墓碑了，要先復活才能換寵物");
+  const now = room.species || "mochi";
+  return { species: id, ...petProgress(room, id), petLevels: { ...(room.petLevels || {}), [now]: { level: room.level, xp: room.xp } } };
+}
+// 養過的寵物裡最高的等級（成就用，換了新寵物也不會倒退）
+const bestLevel = (r) => Math.max(r.level || 1, r.topLevel || 1, ...Object.values(r.petLevels || {}).map((p) => p.level));
+
+// 買過的寵物。正在養的也算，這樣以前免費選的黑柴犬、花枝鼠換掉以後還是換得回來
+function petsOwned(room) {
+  const now = room.species || "mochi";
+  return [...new Set([...(room.petsOwned || []), ...(SPECIES[now]?.price ? [now] : [])])];
+}
+export function ownsPet(room, id) {
+  return !!SPECIES[id] && (!SPECIES[id].price || petsOwned(room).includes(id));
+}
+
+// 買寵物：買了就直接換上，從蛋開始養
+export function applyBuyPet(room, id, now = Date.now()) {
+  const sp = SPECIES[id];
+  if (!sp) throw new Error("沒有這種寵物");
+  if (ownsPet(room, id)) return applySetSpecies(room, id);
+  if (room.coins < sp.price) throw new Error(`金幣不夠，${sp.name}要 ${sp.price} 金幣`);
+  return { ...switchPet(room, id), coins: room.coins - sp.price, petsOwned: [...petsOwned(room), id], lastFedAt: now }; // 新來的寵物是吃飽的
 }
 
 // ---------------- 小遊戲 ----------------
@@ -424,9 +460,9 @@ export const ACHIEVEMENTS = [
   { id: "feed1",    name: "第一口",   desc: "餵食 1 次",           icon: "m-feed",   goal: 1,   coins: 5,  val: (r) => r.totalFeeds || 0 },
   { id: "feed50",   name: "小吃貨",   desc: "餵食 50 次",          icon: "m-snack",  goal: 50,  coins: 30, val: (r) => r.totalFeeds || 0 },
   { id: "feed200",  name: "大胃王",   desc: "餵食 200 次",         icon: "m-dinner", goal: 200, coins: 80, val: (r) => r.totalFeeds || 0 },
-  { id: "lv3",      name: "破殼而出", desc: "升到 Lv.3",           icon: "egg",      goal: 3,   coins: 10, val: (r) => r.level || 1 },
-  { id: "lv6",      name: "長大了",   desc: "升到 Lv.6",           icon: "up",       goal: 6,   coins: 20, val: (r) => r.level || 1 },
-  { id: "lv15",     name: "老大哥",   desc: "升到 Lv.15",          icon: "star",     goal: 15,  coins: 50, val: (r) => r.level || 1 },
+  { id: "lv3",      name: "破殼而出", desc: "升到 Lv.3",           icon: "egg",      goal: 3,   coins: 10, val: bestLevel },
+  { id: "lv6",      name: "長大了",   desc: "升到 Lv.6",           icon: "up",       goal: 6,   coins: 20, val: bestLevel },
+  { id: "lv15",     name: "老大哥",   desc: "升到 Lv.15",          icon: "star",     goal: 15,  coins: 50, val: bestLevel },
   { id: "friends3", name: "好朋友",   desc: "房間有 3 個人",       icon: "friends",  goal: 3,   coins: 20, val: (r) => (r.members || []).length },
   { id: "friends6", name: "滿屋子",   desc: `房間有 ${MAX_MEMBERS} 個人`, icon: "friends", goal: MAX_MEMBERS, coins: 50, val: (r) => (r.members || []).length },
   { id: "furni10",  name: "小窩",     desc: "有 10 件家具",        icon: "sofa",     goal: 10,  coins: 20, val: (r) => furnitureOf(r).length },

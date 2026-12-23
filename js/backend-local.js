@@ -3,7 +3,7 @@
 //  介面跟 FirebaseBackend 一樣，方便先玩玩看。
 // ============================================================
 import {
-  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, MAX_MEMBERS, keptInfo,
+  newRoomData, applyFeed, applyRevive, healthOf, todayKey, missionsFor, randomCode, applyBuy, applyFurniturePatch, applyBuyDecor, applySetDecor, applyBuyWear, applySetWear, applySetSpecies, applyBuyPet, applyGameReward, applySpend, applyPrize, applyCheckin, applyClaimAchievement, missionProgress, applyMissionReward, MAX_MEMBERS, keptInfo,
 } from "./game.js";
 
 const KEY = "pixelpet_demo_v1";
@@ -33,7 +33,8 @@ export const DEMO_CODES = Object.keys(DEMO_ROOMS);
 function makeDemoRoom(code, now = Date.now()) {
   const d = DEMO_ROOMS[code], uids = d.friends.map((_, i) => `${code}-${i}`), born = now - 9 * 24 * HOUR;
   const room = {
-    ...newRoomData({ petName: d.petName, uid: uids[0], name: d.friends[0], species: d.species, now: born }),
+    ...newRoomData({ petName: d.petName, uid: uids[0], name: d.friends[0], now: born }),
+    species: d.species,
     level: d.level, xp: d.xp, coins: d.coins, lastFedAt: now - d.fedHoursAgo * HOUR, lastFedBy: uids[0], totalFeeds: 12, members: uids,
     memberInfo: Object.fromEntries(uids.map((u, i) => [u, { name: d.friends[i], joinedAt: born, feeds: i ? 3 : 9 }])),
   };
@@ -194,6 +195,7 @@ export class LocalBackend {
   async setDecor(roomId, id) { this._roomOp(roomId, (r) => applySetDecor(r, id)); }
   async buyWear(roomId, id) { this._roomOp(roomId, (r) => applyBuyWear(r, id)); }
   async setWear(roomId, slot, id) { this._roomOp(roomId, (r) => applySetWear(r, slot, id)); }
+  async buyPet(roomId, id) { this._roomOp(roomId, (r) => applyBuyPet(r, id)); }
   async setSpecies(roomId, sp) { this._roomOp(roomId, (r) => applySetSpecies(r, sp)); }
   async checkin(roomId) {
     const room = this.data.rooms[roomId];

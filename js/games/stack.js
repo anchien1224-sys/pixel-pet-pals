@@ -38,12 +38,12 @@ const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Mat
 function petSprites(petCanvas) {
   const make = (flip) => {
     const c = document.createElement("canvas");
-    c.width = c.height = 16;
+    c.width = 16; c.height = 20; // 上面多 4 格放帽子
     const g = c.getContext("2d");
     g.imageSmoothingEnabled = false;
-    if (flip) { g.translate(0, 16); g.scale(1, -1); }
-    if (petCanvas) g.drawImage(petCanvas, 0, 0, 16, 16);
-    else { g.fillStyle = "#ff8fb1"; g.fillRect(2, 4, 12, 11); }
+    if (flip) { g.translate(0, 20); g.scale(1, -1); }
+    if (petCanvas) g.drawImage(petCanvas, 0, 0, 16, 20);
+    else { g.fillStyle = "#ff8fb1"; g.fillRect(2, 8, 12, 11); }
     return c;
   };
   return { pet: make(false), fall: make(true) };
@@ -228,9 +228,9 @@ export function start(root, { onScore, onEnd, petCanvas }) {
     if (cur) {
       const y = layerY(tower.length) - cy - 1;
       drawBlock(cur.x, y, cur.w, cur.col);
-      c.drawImage(IMG.pet, Math.round(cur.x + cur.w / 2 - 8), Math.round(y - 16 - (petHop > 0 ? 3 : 0)), 16, 16);
+      c.drawImage(IMG.pet, Math.round(cur.x + cur.w / 2 - 8), Math.round(y - 20 - (petHop > 0 ? 3 : 0)), 16, 20);
     }
-    if (petFall) c.drawImage(IMG.fall, Math.round(petFall.x), Math.round(petFall.y - cy), 16, 16);
+    if (petFall) c.drawImage(IMG.fall, Math.round(petFall.x), Math.round(petFall.y - cy), 16, 20);
     // 拿到的金幣
     R(W - 30, 3, 27, 9, K);
     R(W - 27, 5, 4, 5, "#ffd84d");
