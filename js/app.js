@@ -2263,10 +2263,14 @@ let batImg = null;
 function holidayFx() {
   if (!state.room || document.hidden || !$("#view-pet").classList.contains("active")) return;
   const hol = holidayToday(state.room);
-  if (!hol?.fx || Math.random() < 0.35) return;
+  if (!hol?.fx) return;
+  // 房間是兩倍寬（座標 -50～150%），左右兩半各自飄，整個房間才會一樣密
+  for (const from of [-50, 50]) if (Math.random() >= 0.35) dropHolidayFx(hol, from + Math.random() * 98);
+}
+function dropHolidayFx(hol, x) {
   const fx = $("#fx-layer"), e = document.createElement("div");
   e.className = "hfx";
-  e.style.left = Math.random() * 96 + "%";
+  e.style.left = x + "%";
   e.style.setProperty("--dx", (Math.random() * 40 - 20) + "px");
   e.style.setProperty("--rot", (Math.random() * 360) + "deg");
   let dur = 3 + Math.random() * 2;
