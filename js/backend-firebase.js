@@ -218,6 +218,7 @@ export class FirebaseBackend {
       imageUrl = await getDownloadURL(r);
     } else {
       await setDoc(doc(this.db, "rooms", roomId, "photos", postRef.id), { uid, data: dataUrl });
+      this.imgCache.set(postRef.id, dataUrl); // 自己剛傳的照片不用再抓一次
     }
 
     const date = todayKey();

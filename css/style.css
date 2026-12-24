@@ -229,7 +229,11 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .modal.open { display: flex; }
 .modal-box { background: var(--bg2); width: 100%; max-height: 92%; overflow-y: auto; padding: 16px;
   box-shadow: 0 0 0 var(--px) var(--line), 0 0 0 calc(var(--px) * 2) var(--pink); }
-#feed-preview { width: 100%; max-height: 38vh; object-fit: contain; background: var(--line); display: block; }
+#feed-preview { min-height: 120px; display: flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-size: 13px; }
+#feed-preview canvas { max-width: 100%; max-height: 38vh; display: block; }
+.feed-status { display: block; width: 100%; border: 0; background: none; color: var(--yellow); font: inherit; font-size: 12px; line-height: 1.6; text-align: center; padding: 0; }
+.feed-status.failed { color: var(--red); text-decoration: underline; cursor: pointer; }
+.feed-status:not(.hidden) + #feed-hint { display: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { background: var(--bg); border: 0; padding: 7px 10px; font-size: 13px; cursor: pointer; box-shadow: 0 0 0 2px var(--line); }
 .chip.sel { background: var(--yellow); color: var(--line); }
@@ -642,6 +646,10 @@ h2 .ic, h3 .ic { width: 22px; height: 22px; vertical-align: -4px; }
   box-shadow: 0 0 0 4px var(--line), 0 0 0 10px #3a3350, 0 0 0 13px var(--line); margin: 13px; }
 .cam-screen video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cam-screen { touch-action: none; }
+.cam-freeze { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cam-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+/* 相機蓋住整個畫面時，後面的房間先不畫，手機比較不會卡 */
+#screen-main:has(~ #cam.open) { visibility: hidden; }
 .cam-zoom { position: absolute; left: 40px; bottom: 16px; display: flex; align-items: center; gap: 4px; }
 .cam-zoom span { display: none; }
 .cam-zoom button { min-width: 34px; height: 28px; border: 0; background: #000a; color: #fff; font: inherit; font-size: 12px; cursor: pointer;
