@@ -106,6 +106,66 @@ export function sfx(name) {
   try { SFX[name](a.currentTime + 0.01); } catch { /* 有些舊手機不支援，安靜就好 */ }
 }
 
+// ---------------- 寵物表情動作的音效 ----------------
+// 名字跟 moods.js 的 ACTS 一樣；招牌動作用寵物種類的名字（special-…）
+const TRI = { type: "triangle", vol: 0.5 };
+const PET_SFX = {
+  laugh: (t) => [84, 81, 84, 81, 86].forEach((n, i) => tone(t + i * 0.13, N(n), 0.09, { vol: 0.3, to: N(n - 4) })),
+  dance: (t) => { seq(t, [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84], 0.2, { vol: 0.26 }); for (let i = 0; i < 6; i++) noise(t + i * 0.4, 0.04, 0.15); },
+  sing: (t) => seq(t, [79, 81, 83, 86, 83, 81, 79], 0.3, { type: "triangle", vol: 0.55 }),
+  love: (t) => { seq(t, [76, 80, 83, 88], 0.09, TRI); tone(t + 0.45, N(88), 0.12, { vol: 0.2 }); tone(t + 0.6, N(92), 0.25, { vol: 0.2 }); },
+  shy: (t) => { tone(t, N(79), 0.16, { ...TRI, to: N(83) }); tone(t + 0.22, N(83), 0.26, { ...TRI, to: N(76) }); },
+  wink: (t) => { tone(t + 0.35, N(91), 0.06, { vol: 0.3 }); tone(t + 0.42, N(96), 0.22, { vol: 0.28 }); },
+  shock: (t) => { tone(t, 300, 0.1, { vol: 0.35, to: 1300 }); tone(t + 0.12, 1300, 0.2, { vol: 0.25, to: 900 }); },
+  angry: (t) => { for (let i = 0; i < 3; i++) { tone(t + i * 0.4, 190, 0.16, { vol: 0.35, to: 110 }); noise(t + i * 0.4, 0.06, 0.25); } },
+  cry: (t) => { for (let i = 0; i < 3; i++) tone(t + i * 0.55, N(76 - i), 0.42, { ...TRI, to: N(69 - i) }); },
+  dizzy: (t) => { for (let i = 0; i < 6; i++) tone(t + i * 0.2, i % 2 ? 620 : 420, 0.2, { ...TRI, vol: 0.4, to: i % 2 ? 420 : 620 }); tone(t + 1.25, 500, 0.7, { ...TRI, vol: 0.4, to: 150 }); },
+  roll: (t) => { for (let i = 0; i < 4; i++) tone(t + i * 0.24, 260 + i * 60, 0.2, { ...TRI, to: 420 + i * 60 }); for (let i = 0; i < 4; i++) tone(t + 1.3 + i * 0.24, 480 - i * 60, 0.2, { ...TRI, to: 300 - i * 40 }); },
+  jump: (t) => { tone(t + 0.35, 280, 0.4, { vol: 0.3, to: 1100 }); tone(t + 1.3, 220, 0.09, { ...TRI, to: 110 }); noise(t + 1.3, 0.05, 0.2); },
+  peek: (t) => [0, 0.7, 1.4, 2.1].forEach((d, i) => tone(t + d, i % 2 ? N(79) : N(74), 0.1, { ...TRI, to: i % 2 ? N(81) : N(76) })),
+  think: (t) => { tone(t, N(67), 0.3, { ...TRI, to: N(64) }); [0.9, 1.15, 1.4].forEach((d) => tone(t + d, N(72), 0.05, { vol: 0.2 })); tone(t + 1.8, N(76), 0.09, { vol: 0.25 }); tone(t + 1.9, N(83), 0.22, { vol: 0.25 }); },
+  proud: (t) => { seq(t, [72, 72, 72], 0.1, { vol: 0.28 }); tone(t + 0.32, N(79), 0.45, { vol: 0.3 }); },
+  wow: (t) => seq(t, [79, 83, 86, 91, 95, 98], 0.07, { vol: 0.25 }),
+  doze: (t) => { for (let i = 0; i < 2; i++) { tone(t + 0.3 + i * 1.2, 130, 0.5, { ...TRI, to: 190 }); tone(t + 0.9 + i * 1.2, 520, 0.4, { ...TRI, vol: 0.25, to: 300 }); } tone(t + 3, 400, 0.12, { vol: 0.3, to: 1100 }); },
+  hungry: (t) => { for (let i = 0; i < 5; i++) tone(t + i * 0.13, 150 + (i % 2) * 50, 0.12, { ...TRI, vol: 0.6, to: 95 }); tone(t + 1, N(72), 0.5, { ...TRI, to: N(65) }); },
+  yum: (t) => { for (let i = 0; i < 3; i++) tone(t + i * 0.13, 280 + i * 40, 0.06, { vol: 0.28, to: 180 }); seq(t + 0.5, [79, 84, 88], 0.1, TRI); },
+  yawn: (t) => { tone(t + 0.2, 330, 0.6, { ...TRI, to: 560 }); tone(t + 0.8, 560, 0.7, { ...TRI, to: 200 }); },
+  sneeze: (t) => { tone(t, 420, 0.22, { ...TRI, vol: 0.35, to: 620 }); tone(t + 0.3, 460, 0.24, { ...TRI, vol: 0.4, to: 760 }); noise(t + 0.65, 0.2, 0.6); tone(t + 0.65, 900, 0.16, { vol: 0.35, to: 200 }); },
+  stretch: (t) => { tone(t, 260, 0.8, { ...TRI, to: 620 }); tone(t + 0.95, N(84), 0.14, { ...TRI, to: N(79) }); },
+  tickle: (t) => [88, 84, 89, 85, 90, 86, 91, 87].forEach((n, i) => tone(t + i * 0.1, N(n), 0.07, { vol: 0.26, to: N(n - 3) })),
+  petted: (t) => { for (let i = 0; i < 6; i++) tone(t + i * 0.14, 150, 0.1, { ...TRI, vol: 0.35, to: 120 }); tone(t + 0.95, N(81), 0.12, TRI); tone(t + 1.08, N(86), 0.25, TRI); },
+  "special-mochi": (t) => { tone(t + 0.2, 420, 0.35, { ...TRI, to: 90 }); tone(t + 1.95, 160, 0.2, { ...TRI, to: 640 }); tone(t + 2.2, N(84), 0.12, { vol: 0.25 }); },
+  "special-shiba": (t) => { for (let i = 0; i < 5; i++) tone(t + i * 0.35, 380, 0.3, { ...TRI, vol: 0.35, to: 760 }); [2.0, 2.25].forEach((d) => { tone(t + d, 640, 0.1, { vol: 0.35, to: 280 }); noise(t + d, 0.05, 0.25); }); },
+  "special-rat": (t) => { for (let i = 0; i < 4; i++) noise(t + i * 0.4, 0.14, 0.18); [1.8, 1.95].forEach((d) => tone(t + d, N(96), 0.08, { vol: 0.22, to: N(101) })); },
+  "special-slime": (t) => { for (let i = 0; i < 4; i++) { tone(t + i * 0.7, 170, 0.16, { ...TRI, to: 90 }); tone(t + i * 0.7 + 0.2, 200, 0.2, { ...TRI, to: 700 }); } },
+  "special-cat": (t) => { [0.2, 0.5, 0.8].forEach((d) => tone(t + d, N(60), 0.05, { ...TRI, vol: 0.4 })); tone(t + 1.3, 500, 0.16, { vol: 0.28, to: 950 }); tone(t + 1.46, 950, 0.34, { vol: 0.26, to: 480 }); },
+  "special-rabbit": (t) => [0, 0.72, 1.45].forEach((d, i) => { tone(t + d, 320 + i * 80, 0.24, { vol: 0.28, to: 900 + i * 180 }); tone(t + d + 0.5, 200, 0.07, { ...TRI, to: 120 }); }),
+  "special-penguin": (t) => { noise(t + 0.4, 1.0, 0.25); tone(t + 0.4, 900, 1.0, { ...TRI, vol: 0.35, to: 260 }); tone(t + 2.35, N(79), 0.09, { vol: 0.28 }); tone(t + 2.45, N(84), 0.18, { vol: 0.28 }); },
+  "special-otter": (t) => { [0, 0.16, 0.32].forEach((d) => { tone(t + d, 1500, 0.04, { ...TRI, vol: 0.5 }); noise(t + d, 0.02, 0.25); }); seq(t + 0.6, [74, 78, 81, 86, 81, 78, 74], 0.22, TRI); },
+  "special-dino": (t) => { tone(t + 0.7, 120, 0.9, { type: "sawtooth", vol: 0.6, to: 60 }); tone(t + 0.7, 187, 0.85, { vol: 0.3, to: 85 }); noise(t + 0.7, 0.8, 0.35); },
+  "special-unicorn": (t) => { seq(t + 0.2, [72, 76, 79, 83, 86, 88, 91, 95], 0.1, TRI); seq(t + 1.1, [96, 0, 98, 0, 103], 0.09, { vol: 0.18 }); },
+  "special-dragon": (t) => { tone(t, 180, 0.6, { ...TRI, vol: 0.35, to: 420 }); noise(t + 0.78, 1.0, 0.6); tone(t + 0.78, 240, 0.95, { type: "sawtooth", vol: 0.35, to: 70 }); },
+};
+export const PET_SFX_NAMES = Object.keys(PET_SFX); // 給測試用
+let petBus = null;
+// 一次只播一個寵物音效：換動作時上一個先停掉，連點才不會吵成一團
+export function petSfx(name) {
+  petSfxStop();
+  if (!soundOn || !PET_SFX[name]) return;
+  const a = ctx();
+  if (!a) return;
+  const main = master;
+  petBus = a.createGain(); petBus.connect(main);
+  master = petBus; // tone、noise 這段時間先接到寵物自己的音量
+  try { PET_SFX[name](a.currentTime + 0.01); } catch { /* 有些舊手機不支援，安靜就好 */ } finally { master = main; }
+}
+export function petSfxStop() {
+  if (!petBus) return;
+  const b = petBus; petBus = null;
+  b.gain.setTargetAtTime(0.0001, ac.currentTime, 0.02);
+  setTimeout(() => b.disconnect(), 150);
+}
+
 // ---------------- 小遊戲音樂：短短的 8-bit 循環 ----------------
 const TUNE = {
   bpm: 132,
