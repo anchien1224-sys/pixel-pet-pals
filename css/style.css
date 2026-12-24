@@ -264,6 +264,62 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 @keyframes qsneeze { 50% { transform: translateX(4px) rotate(-8deg); } }
 @keyframes qlook { 15%, 85% { transform: rotate(-7deg) translateY(-3px); } }
 @keyframes qspin { 25% { transform: scaleX(.4); } 50% { transform: scaleX(-1); } 75% { transform: scaleX(-.4); } }
+/* 有表情的動作（js/moods.js 的 ACTS） */
+#pet-canvas.q-dance { animation: qdance .8s steps(3) 4; }
+#pet-canvas.q-sway { animation: qsway 1s steps(4) infinite; }
+#pet-canvas.q-pulse { animation: qpulse .6s steps(2) infinite; }
+#pet-canvas.q-wiggle { animation: qwiggle .5s steps(2) infinite; }
+#pet-canvas.q-tilt { animation: qtilt 1.5s steps(3) both; }
+#pet-canvas.q-startle { animation: qstartle 1.5s steps(3); }
+#pet-canvas.q-stomp { animation: qstomp .4s steps(2) infinite; }
+#pet-canvas.q-tremble { animation: shiver .3s steps(2) infinite; }
+#pet-canvas.q-dizzy { animation: qspin .4s steps(4) 2, qsway .8s steps(4) .8s 3; }
+#pet-canvas.q-roll { animation: qroll 2.4s steps(4); transform-origin: 50% 60%; }
+#pet-canvas.q-jump { animation: qjump 1.8s steps(4); }
+#pet-canvas.q-proud { animation: qproud 2s steps(3); }
+#pet-canvas.q-doze { animation: qdoze 3.6s steps(3); }
+#pet-canvas.q-sneeze2 { animation: qsneeze2 1.3s steps(3); }
+#pet-canvas.q-tickle { animation: qtickle .3s steps(2) infinite; }
+#pet-canvas.q-flat { animation: qflat 2.6s steps(3); }
+#pet-canvas.q-chase { animation: qspin .47s steps(4) 6; }
+#pet-canvas.q-wash { animation: qwash .52s steps(2) infinite; }
+#pet-canvas.q-jelly { animation: qjelly .7s steps(3) 4; }
+#pet-canvas.q-pounce { animation: qpounce 2.6s steps(3); }
+#pet-canvas.q-binky { animation: qbinky 2.6s steps(3); }
+#pet-canvas.q-slide { animation: qslide 2.8s steps(5); transform-origin: 50% 75%; }
+#pet-canvas.q-roar { animation: qroar 2.4s steps(3); }
+#pet-canvas.q-fire { animation: qfire 2.6s steps(3); }
+@keyframes qdance { 25% { transform: translate(-8px, -8px) rotate(-9deg); } 50% { transform: none; } 75% { transform: translate(8px, -8px) rotate(9deg); } }
+@keyframes qsway { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+@keyframes qpulse { 50% { transform: scale(1.06, 1.08); } }
+@keyframes qwiggle { 50% { transform: translateX(-3px) scale(.97, .97); } }
+@keyframes qtilt { 25%, 80% { transform: rotate(8deg); } }
+@keyframes qstartle { 12% { transform: translateY(-26px) scale(.94, 1.1); } 26% { transform: scale(1.08, .9); } 36%, 100% { transform: none; } }
+@keyframes qstomp { 50% { transform: translateY(-6px) scale(1.05, .97); } }
+@keyframes qroll { 45% { transform: translateX(56px) rotate(360deg); } 55% { transform: translateX(56px) rotate(360deg); } 100% { transform: none; } }
+@keyframes qjump { 20% { transform: scale(1.14, .8); } 50% { transform: translateY(-64px) scale(.94, 1.08); } 75% { transform: scale(1.14, .82); } }
+@keyframes qproud { 20%, 85% { transform: translateY(-3px) scale(1.04, 1.1); } }
+@keyframes qdoze { 25% { transform: rotate(5deg); } 45% { transform: rotate(1deg); } 78% { transform: rotate(12deg) scaleY(.95); } 84% { transform: translateY(-10px); } 90%, 100% { transform: none; } }
+@keyframes qsneeze2 { 45% { transform: rotate(7deg) scale(.98, 1.06); } 55% { transform: translateX(-6px) rotate(-12deg) scaleY(.92); } 75% { transform: none; } }
+@keyframes qtickle { 25% { transform: translateX(-4px) rotate(-6deg); } 75% { transform: translateX(4px) rotate(6deg); } }
+@keyframes qflat { 20%, 75% { transform: scale(1.3, .55); } 88% { transform: scale(.92, 1.14); } }
+@keyframes qwash { 50% { transform: rotate(-4deg) scaleY(.95); } }
+@keyframes qjelly { 25% { transform: scale(1.18, .8); } 60% { transform: translateY(-10px) scale(.88, 1.16); } }
+@keyframes qpounce { 15%, 48% { transform: translateX(-6px) scale(1.12, .8); } 60% { transform: translate(28px, -30px) rotate(8deg); } 72%, 88% { transform: translateX(48px) scale(1.06, .92); } }
+@keyframes qbinky { 12% { transform: translate(-14px, -30px) rotate(-10deg); } 24% { transform: translateX(-24px) scaleY(.9); } 40% { transform: translate(-2px, -46px) rotate(10deg); } 54% { transform: translateX(20px) scaleY(.9); } 72% { transform: translate(8px, -58px) rotate(-8deg); } 88% { transform: scale(1.1, .86); } }
+@keyframes qslide { 18% { transform: translateY(12px) rotate(80deg); } 52% { transform: translate(72px, 12px) rotate(84deg); } 82% { transform: translate(0, 12px) rotate(80deg); } }
+@keyframes qroar { 22% { transform: scale(.94, .94); } 32%, 70% { transform: scale(1.16, 1.16); } }
+@keyframes qfire { 22% { transform: rotate(-8deg) scale(.96, 1.04); } 32%, 72% { transform: rotate(6deg) scale(1.06, 1); } }
+/* 頭旁邊的小圖、噴火之類的道具：跟著寵物走，不擋點擊 */
+.pet-emote { position: absolute; left: calc(var(--u) * -5); top: calc(var(--u) * -3); width: calc(var(--u) * 7); height: calc(var(--u) * 7); image-rendering: pixelated; pointer-events: none; z-index: 2; animation: emotepop .3s steps(3), emotebob .8s steps(2) .3s infinite; }
+.pet-wrap.bubble-left .pet-emote { left: auto; right: calc(var(--u) * -5); } /* 永遠放在對話框的另一邊 */
+@keyframes emotepop { from { transform: translateY(10px) scale(.2); } 70% { transform: scale(1.25); } }
+@keyframes emotebob { 50% { transform: translateY(-4px); } }
+.pet-prop { position: absolute; left: 88%; top: 45%; height: calc(var(--u) * 6); width: auto; image-rendering: pixelated; pointer-events: none; z-index: 2; }
+.pet-wrap.face-left .pet-prop { left: auto; right: 88%; scale: -1 1; }
+.pet-rainbow { position: absolute; left: -45%; width: 190%; bottom: 20%; image-rendering: pixelated; pointer-events: none; z-index: -1; animation: rainbowin 2s steps(8) forwards; }
+@keyframes rainbowin { from { clip-path: inset(0 100% 0 0); } 40%, 80% { clip-path: inset(0 0 0 0); opacity: 1; } to { opacity: 0; clip-path: inset(0 0 0 0); } }
+.heart-fx { position: absolute; animation: floatup 1.6s ease-out forwards; pointer-events: none; }
 .note-fx { position: absolute; color: #6fc3ff; font-size: 18px; text-shadow: 2px 2px 0 var(--line); animation: floatup 1.8s ease-out forwards; pointer-events: none; }
 .butterfly { position: absolute; z-index: 150; width: 21px; height: 15px; pointer-events: none; image-rendering: pixelated; transition: left 4s linear, top 4s ease-in-out; }
 .butterfly canvas { width: 100%; height: 100%; animation: flap .25s steps(2) infinite; image-rendering: pixelated; }
@@ -369,7 +425,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .pet-wrap.face-left #pet-canvas { scale: -1 1; }
 .pet-wrap.bubble-left .bubble { left: auto; right: 40%; }
 .pet-wrap.bubble-left .bubble::after { left: auto; right: 14px; }
-.pet-wrap.clickable { pointer-events: auto; cursor: pointer; }
+.pet-wrap.clickable { pointer-events: auto; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .zzz { position: absolute; font-size: 14px; color: #cfe3ff; text-shadow: 2px 2px 0 var(--line); animation: zzz 2.4s steps(6) forwards; pointer-events: none; z-index: 200; }
 @keyframes zzz { to { transform: translate(18px, -50px); opacity: 0; } }
 .furni.usable:not(.editing *) { cursor: pointer; }

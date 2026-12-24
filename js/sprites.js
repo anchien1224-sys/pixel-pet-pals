@@ -5,6 +5,7 @@
 // ============================================================
 
 import { drawWear } from "./wear.js";
+import { drawFace } from "./moods.js";
 
 // 所有種類共用的顏色
 const BASE_PALETTE = {
@@ -650,8 +651,9 @@ export function speciesOf(id) { return SPECIES[id] || SPECIES.mochi; }
 //   weak=true   顏色變灰暗、眼睛半閉
 //   closed=true 閉眼（睡覺）
 //   wear={ head, face } 戴上的服裝（看 wear.js）
+//   face={ eyes, mouth… } 暫時的表情（看 moods.js）
 //   畫布是 16×20 格的話，寵物踩在最下面，上面 4 格留給帽子和光環
-export function drawSprite(canvas, key, { weak = false, closed = false, species = "mochi", wear = null } = {}) {
+export function drawSprite(canvas, key, { weak = false, closed = false, species = "mochi", wear = null, face = null } = {}) {
   const sp = speciesOf(species);
   const rows = key === "dead" ? DEAD : sp.sprites[key];
   const pal = { ...BASE_PALETTE, ...sp.palette };
@@ -682,6 +684,7 @@ export function drawSprite(canvas, key, { weak = false, closed = false, species 
     }
     void top;
   }
+  else if (face && key !== "egg" && key !== "dead") drawFace(rows, sp, pal, px, face, species, key === "baby");
   if (key === "dead") return;
   const put = (x, y, col) => px(x, y, weak && col ? desat(col) : col);
   if (key === "egg") { // 蛋每種寵物都一樣，頭飾用尖頭的戴法；有幾件會浮在空中，往下挪一點

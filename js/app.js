@@ -3,6 +3,7 @@
 // ============================================================
 import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, PETS_BY_PRICE, STARTER_PETS, speciesOf } from "./sprites.js";
+import { ACTS, SPECIAL, PROPS, emoteArt, pixelArt } from "./moods.js";
 import {
   FIRST_PHOTO_COINS, xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
   furnitureOf, clampPos as clampPosLocal, ROOM_X_MIN, ROOM_X_MAX, ownsDecor, ownsWear,
@@ -13,7 +14,7 @@ import { WALLS, FLOORS, DECOR, DECOR_BY_ID, DEFAULT_WALL, DEFAULT_FLOOR } from "
 import { WEAR, WEAR_BY_ID, SLOTS, drawWear } from "./wear.js";
 import { startSky, skyPhase, skySeason } from "./sky.js";
 import { holidayToday } from "./holiday.js";
-import { sfx, music, unlockAudio, soundSettings } from "./sfx.js";
+import { sfx, music, unlockAudio, soundSettings, petSfx, petSfxStop } from "./sfx.js";
 import { GAMES, GAME_DAILY_CAP, CLAW_PRIZES, GACHA_PRIZES, RARITY, prizeInfo, applySpend } from "./game.js";
 import * as blocksGame from "./games/blocks.js";
 import * as hoopsGame from "./games/hoops.js";
@@ -453,6 +454,17 @@ function fillInput(el, value) {
   el.dataset.from = value;
 }
 
+// 只重畫寵物本人（換表情、眨眼的時候用）
+function petDraw() {
+  const r = state.room, health = healthOf(r).id, hol = holidayToday(r);
+  const wear = hol?.hat && !r.wear?.head ? { ...r.wear, head: hol.hat } : r.wear; // 節日沒戴帽子就自動戴上節日帽
+  drawSprite($("#pet-canvas"), health === "dead" ? "dead" : petStage(), {
+    weak: health === "weak", closed: pet.mode === "sleep", species: petSpecies(), wear, face: pet.faceNow || (pet.blink ? { eyes: "closed" } : null),
+  });
+}
+const petSpecies = () => state.room.species || "mochi";
+const petStage = () => stageOf(state.room.level).id;
+
 function renderPet() {
   const r = state.room;
   const health = healthOf(r);
@@ -461,7 +473,7 @@ function renderPet() {
   const cv = $("#pet-canvas");
   const hol = holidayToday(r);
   const wear = hol?.hat && !r.wear?.head ? { ...r.wear, head: hol.hat } : r.wear; // 節日沒戴帽子就自動戴上節日帽
-  drawSprite(cv, dead ? "dead" : stage.id, { weak, closed: pet.mode === "sleep", species: r.species, wear });
+  petDraw();
   cv.classList.toggle("bob", !dead && !weak && !pet.anim && !cv.classList.contains("eat") && !cv.classList.contains("walk") && pet.mode !== "sleep");
   renderHoliday(hol);
   $("#pet-wrap").classList.toggle("hat", !!wear?.head && !dead);
@@ -791,7 +803,12 @@ function playEat(text, result) {
   petAnimStop();
   cv.classList.remove("bob", "eat"); void cv.offsetWidth; cv.classList.add("eat");
   $("#pet-bubble").textContent = text;
-  setTimeout(() => { cv.classList.remove("eat"); renderPet(); }, 1100);
+  petFace([{ eyes: "happy", mouth: "open" }, { eyes: "happy", mouth: "" }], 140); // 嚼嚼嚼
+  clearTimeout(pet.eatT);
+  pet.eatT = setTimeout(() => {
+    cv.classList.remove("eat"); petFace(null); renderPet();
+    if (pet.mode === "idle" && petCanAct() && petStage() !== "egg") petAct("yum", null, true);
+  }, 1100);
   const fx = $("#fx-layer");
   const heart = ic("heart");
   const items = result ? [`+${result.gained} XP`, ...(result.coins ? [`+${result.coins} ${COIN}`] : []), heart] : [heart, heart];
@@ -1655,10 +1672,17 @@ const pet = { ...HOME, mode: "idle", seatId: null, until: 0, timer: null, zzz: n
 
 function petReset() {
   clearTimeout(pet.timer); clearInterval(pet.zzz); clearTimeout(pet.arrive);
-  clearTimeout(pet.animEnd); stopButterfly();
+  clearTimeout(pet.eatT); clearTimeout(pet.hiT); petAnimStop(); stopButterfly();
+  taps = []; madUntil = 0;
   Object.assign(pet, { ...HOME, mode: "idle", seatId: null, until: 0, talking: false, anim: null });
   petPlace(0);
   petSchedule();
+  petBlink();
+  // 一進房間先跟你打招呼
+  pet.hiT = setTimeout(() => {
+    if (!petCanAct() || petStage() === "egg" || pet.mode !== "idle" || pet.anim || pet.talking || petEating()) return;
+    petAct(healthOf(state.room).id === "hungry" ? "hungry" : pick2(["laugh", "wow", "wink"]), healthOf(state.room).id === "hungry" ? null : pick2(["你來了！", "等你好久了！", "嗨～"]));
+  }, 1800);
   roomCentered = false;
 }
 
@@ -1786,6 +1810,7 @@ function petUse(f, duration, byTap = false) {
   if (!petCanAct()) { if (byTap) petSay(healthOf(state.room).id === "dead" ? "……" : "沒力氣動…"); return; }
   const def = FURNI_BY_ID[f.type];
   petStandUp(false);
+  petAnimStop();
   stopButterfly(false);
   pet.seatId = f.id;
   pet.mode = "walking";
@@ -1877,14 +1902,19 @@ function petSay(text, ms = 2200) {
 
 function petSchedule() {
   clearTimeout(pet.timer);
-  pet.timer = setTimeout(petTick, 5000 + Math.random() * 5000);
+  pet.timer = setTimeout(petTick, 4000 + Math.random() * 4500);
 }
 
 // 每隔幾秒決定寵物要做什麼
 function petTick() {
   petSchedule();
   if (!state.room || document.hidden || !petCanAct()) return;
-  if ((pet.mode === "sit" || pet.mode === "sleep") && Date.now() < pet.until) return;
+  if (pet.anim || pet.holding || petEating()) return; // 吃東西、被摸的時候不打斷
+  if ((pet.mode === "sit" || pet.mode === "sleep") && Date.now() < pet.until) {
+    // 坐著的時候也會有表情
+    if (pet.mode === "sit" && petStage() !== "egg" && Math.random() < 0.55) petAct(pick2(Object.keys(ACTS).filter((k) => ACTS[k].sit)));
+    return;
+  }
   if (pet.mode === "walking") return;
   const placed = furnitureOf(state.room).filter((f) => f.placed && FURNI_BY_ID[f.type]?.use);
   const beds = placed.filter((f) => FURNI_BY_ID[f.type].use.pose === "sleep");
@@ -1896,9 +1926,9 @@ function petTick() {
   if (beds.length && (night ? r < 0.7 : r < 0.15)) return petUse(pick(beds), (night ? 90 : 30) * 1000 + Math.random() * 30000);
   if (seats.length && r < 0.4) return petUse(pick(seats), 20000 + Math.random() * 20000);
   petStandUp(false);
-  const egg = stageOf(state.room.level).id === "egg";
-  if (r < 0.55 || egg && r < 0.8) { petWalkTo(ROOM_X_MIN + 8 + Math.random() * (ROOM_X_MAX - ROOM_X_MIN - 16), 84 + Math.random() * 12); return; }
-  if (!egg && r < 0.88) return petQuirk();
+  const egg = petStage() === "egg";
+  if (Math.random() < (egg ? 0.6 : 0.3)) { petWalkTo(ROOM_X_MIN + 8 + Math.random() * (ROOM_X_MAX - ROOM_X_MIN - 16), 84 + Math.random() * 12); return; }
+  if (!egg && Math.random() < 0.92) return petQuirk();
   renderPet();
   if (!egg) petSay(petLine());
 }
@@ -1912,21 +1942,98 @@ function petLine() {
 }
 
 // ---------------- 寵物小動作 ----------------
-const QUIRKS = ["q-hop", "q-stretch", "q-yawn", "q-sneeze", "q-look", "q-spin"];
 // 停掉小動作（被點、吃東西、走路的時候，讓那些動畫優先）
 function petAnimStop() {
   clearTimeout(pet.animEnd);
+  (pet.actT || []).forEach(clearTimeout); pet.actT = [];
+  if (pet.anim) $("#pet-canvas").classList.remove(pet.anim);
   pet.anim = null;
-  $("#pet-canvas").classList.remove(...QUIRKS);
+  petSfxStop();
+  petFace(null);
+  document.querySelectorAll("#pet-wrap :is(.pet-emote, .pet-prop, .pet-rainbow)").forEach((e) => e.remove());
 }
-function petAnim(cls, ms) {
-  const cv = $("#pet-canvas");
-  pet.anim = cls;
-  cv.classList.remove("bob", ...QUIRKS);
-  void cv.offsetWidth;
-  cv.classList.add(cls);
-  clearTimeout(pet.animEnd);
-  pet.animEnd = setTimeout(() => { cv.classList.remove(cls); pet.anim = null; if (state.room) renderPet(); }, ms);
+// 換表情：frames 裡的表情輪流換，null = 變回平常的臉
+function petFace(frames, ms = 300) {
+  clearInterval(pet.faceT);
+  const had = pet.faceNow;
+  pet.faceNow = frames ? frames[0] : null;
+  if (frames?.length > 1) {
+    let i = 0;
+    pet.faceT = setInterval(() => { pet.faceNow = frames[++i % frames.length]; if (state.room) petDraw(); }, ms);
+  }
+  if (state.room && (had || frames)) petDraw();
+}
+// 平常每隔幾秒眨一下眼睛
+function petBlink() {
+  clearTimeout(pet.blinkT);
+  pet.blinkT = setTimeout(() => {
+    if (state.room && !document.hidden && !pet.faceNow && pet.mode !== "sleep" && petCanAct()) {
+      pet.blink = true; petDraw();
+      setTimeout(() => { pet.blink = false; if (state.room) petDraw(); }, 150);
+    }
+    petBlink();
+  }, 2200 + Math.random() * 3800);
+}
+
+// 走到一半要做動作：就停在現在的位置
+function petHalt() {
+  const cv = $("#pet-canvas"), wrap = $("#pet-wrap"), scene = $("#room-scene");
+  if (!cv.classList.contains("walk") || pet.mode !== "idle") return;
+  const at = getComputedStyle(wrap);
+  if (scene.clientWidth) { pet.x = (parseFloat(at.left) / scene.clientWidth) * 100; pet.y = (parseFloat(at.top) / scene.clientHeight) * 100; }
+  clearTimeout(pet.arrive); clearTimeout(pet.walkEnd);
+  cv.classList.remove("walk");
+  petPlace(0);
+}
+
+const petEating = () => $("#pet-canvas").classList.contains("eat");
+
+// 做一個有表情的動作（動作清單在 moods.js）。id 是 "special" 就做這種寵物的招牌動作
+// loud = true 才有聲音：你點牠、摸牠、餵牠的時候。牠自己做的時候安靜，房間才不會一直響
+function petAct(id, say, loud = false) {
+  const act = id === "special" ? SPECIAL[petSpecies()] : ACTS[id];
+  if (!act || !state.room) return;
+  clearTimeout(pet.eatT);
+  petAnimStop();
+  petHalt();
+  const cv = $("#pet-canvas"), wrap = $("#pet-wrap"), seated = pet.mode === "sit";
+  cv.classList.remove("bob", "eat"); void cv.offsetWidth;
+  pet.anim = (!seated && act.cls) || "q-still"; // 坐著只換表情，身體不動才不會離開椅子
+  cv.classList.add(pet.anim);
+  petFace(act.face, act.fms);
+  petSay(say || pick2(act.say), act.ms + 400);
+  if (loud) petSfx(id === "special" ? "special-" + petSpecies() : id);
+  if (act.emote) { const e = emoteArt(act.emote); e.className = "pet-emote"; wrap.append(e); }
+  if (act.notes) musicNotes();
+  if (act.hearts) heartFx();
+  if (act.rainbow) wrap.prepend(rainbowArt());
+  if (act.prop) { // 噴火、大吼：吸一口氣之後才出來
+    const fr = PROPS[act.prop].map((x) => { const e = pixelArt(x); e.className = "pet-prop"; return e; });
+    for (let i = 0; i < 8; i++) pet.actT.push(setTimeout(() => { fr[(i + 1) % 2].remove(); wrap.append(fr[i % 2]); }, act.ms * 0.3 + i * (act.ms * 0.05)));
+    pet.actT.push(setTimeout(() => fr.forEach((e) => e.remove()), act.ms * 0.72));
+  }
+  pet.animEnd = setTimeout(() => { petAnimStop(); if (state.room) renderPet(); }, act.ms);
+}
+
+function heartFx() {
+  const fx = $("#fx-layer");
+  for (let i = 0; i < 3; i++) pet.actT.push(setTimeout(() => {
+    const n = document.createElement("div");
+    n.className = "heart-fx"; n.innerHTML = ic("heart");
+    n.style.left = pet.x + (i - 1) * 7 - 2 + "%"; n.style.top = pet.y - 32 + "%";
+    fx.append(n); setTimeout(() => n.remove(), 1700);
+  }, i * 300));
+}
+
+function rainbowArt() {
+  const cv = document.createElement("canvas"), c = cv.getContext("2d");
+  cv.width = 34; cv.height = 17; cv.className = "pet-rainbow";
+  ["#ff5d73", "#ffa62b", "#ffd84d", "#7cd66f", "#62c4ff", "#b48cf2"].forEach((col, i) => {
+    c.fillStyle = col;
+    const R = 16.5 - i, q = R - 1;
+    for (let y = 0; y < 17; y++) for (let x = 0; x < 34; x++) { const d = Math.hypot(x - 16.5, y - 16.5); if (d <= R && d > q) c.fillRect(x, y, 1, 1); }
+  });
+  return cv;
 }
 
 // 走到某個位置後再做事
@@ -1946,44 +2053,53 @@ const FURNI_LINES = {
   snowman: ["雪人朋友！"], pumpkin: ["南瓜燈！"], minigacha: ["再轉一次！"], "trophy-gold": ["冠軍是我！"],
 };
 
+// 看到家具會有什麼表情（沒寫的就開心一下）
+const FURNI_MOODS = {
+  radio: ["dance", "sing"], tv: ["laugh", "wow", "cry"], fridge: ["hungry"], bookshelf: ["think", "doze"], desk: ["think", "doze"],
+  mirror: ["proud", "wink", "shy"], fishbowl: ["wow", "peek"], cactus: ["shock"], plant: ["wow"], painting: ["wow", "think"], clock: ["think", "peek"],
+  arcade: ["laugh", "angry"], blackboard: ["think"], snowman: ["laugh", "sneeze"], pumpkin: ["shock"], "trophy-gold": ["proud"], minigacha: ["wow"],
+};
+
+// 現在的心情會想做哪些動作：餓了會可憐兮兮，晚上會想睡，平常就到處玩
+function moodPool(sleepy) {
+  if (healthOf(state.room).id === "hungry") return ["hungry", "hungry", "cry", "think", "peek", "yawn"];
+  if (sleepy) return ["doze", "doze", "yawn", "yawn", "stretch", "sing", "peek", "love", "shy"];
+  return Object.keys(ACTS).filter((k) => ACTS[k].auto !== false && !["hungry", "cry", "doze"].includes(k)).concat("doze", "cry");
+}
+
 function petQuirk() {
   const room = state.room, pick = (a) => a[Math.floor(Math.random() * a.length)];
   const hour = new Date().getHours(), sleepy = hour >= 21 || hour < 8;
   const scene = $("#room-scene");
   const visits = furnitureOf(room).filter((f) => f.placed && FURNI_LINES[f.type]);
   const opts = [
-    () => { petAnim("q-hop", 1400); petSay(pick(["嘿咻！", "跳跳！", "好開心～"])); sfx("pop"); },
-    () => { petAnim("q-stretch", 1600); petSay("伸懶腰～"); },
-    () => { petAnim("q-yawn", 1800); petSay(sleepy ? "呼啊～好睏…" : "呼啊～"); },
-    () => { petAnim("q-sneeze", 700); petSay("哈啾！"); },
-    () => { petAnim("q-spin", 800); petSay(pick(["轉圈圈～", "你看我！"])); },
+    // 招牌動作多放一個，比較常看到
+    () => petAct("special"), () => petAct("special"),
+    ...moodPool(sleepy).map((id) => () => petAct(id)),
     // 看窗外
     () => {
       const wx = ((24 + 36) / scene.clientWidth) * 100;
       petGoThen(wx + 4, 84, () => {
         pet.face = -1; petPlace(0);
-        petAnim("q-look", 2400);
         const ex = holidayToday(room)?.sky, phase = skyPhase(), season = skySeason();
-        petSay(ex === "fireworks" && phase === "night" ? "煙火！好漂亮！" : ex === "bigmoon" && phase !== "day" ? "月亮好圓喔！"
+        petAct("wow", ex === "fireworks" && phase === "night" ? "煙火！好漂亮！" : ex === "bigmoon" && phase !== "day" ? "月亮好圓喔！"
           : phase === "night" ? "星星好漂亮～" : season === "winter" ? "下雪了耶！" : season === "spring" ? "櫻花飄飄～"
-          : season === "autumn" ? "葉子掉下來了" : phase === "dusk" ? "夕陽好美…" : "天氣真好～", 2600);
+          : season === "autumn" ? "葉子掉下來了" : phase === "dusk" ? "夕陽好美…" : "天氣真好～");
       });
     },
     // 追蝴蝶（白天、不是冬天）
     () => {
-      if (skyPhase() === "night" || skySeason() === "winter") return petAnim("q-hop", 1400);
+      if (skyPhase() === "night" || skySeason() === "winter") return petAct("jump");
       chaseButterfly();
     },
   ];
   // 去找房間裡的家具
-  if (visits.length) for (let i = 0; i < 2; i++) opts.push(() => {
+  if (visits.length) for (let i = 0; i < 4; i++) opts.push(() => {
     const f = pick(visits), wall = FURNI_BY_ID[f.type].layer === "wall";
     const side = f.x > 50 ? -1 : 1;
     petGoThen(wall ? f.x : f.x + side * 12, wall ? 86 : f.y + 1, () => {
       pet.face = wall ? pet.face : -side; petPlace(0);
-      if (f.type === "radio" || f.type === "tv") { petAnim("q-hop", 1400); musicNotes(); }
-      else petAnim(wall ? "q-look" : "q-hop", wall ? 2400 : 1400);
-      petSay(pick(FURNI_LINES[f.type]), 2600);
+      petAct(pick(FURNI_MOODS[f.type] || ["wow", "laugh"]), pick(FURNI_LINES[f.type]));
     });
   });
   pick(opts)();
@@ -2032,7 +2148,7 @@ function chaseButterfly() {
   petSay("蝴蝶！", 1500);
   pet.bfChase = setTimeout(() => {
     if (!state.room || pet.mode !== "idle") return;
-    petGoThen(midX, 88, () => { petAnim("q-hop", 1400); petSay(pick2(["抓不到～", "飛走了！", "等等我！"]), 2000); });
+    petGoThen(midX, 88, () => { petAct(pick2(["jump", "cry", "laugh"]), pick2(["抓不到～", "飛走了！", "等等我！"])); });
   }, 700);
   pet.bfT = [
     setTimeout(() => { b.style.left = (fromLeft ? vw.r + 8 : vw.l - 10) + "%"; b.style.top = "10%"; }, 4300),
@@ -2095,20 +2211,59 @@ function holidayFx() {
   setTimeout(() => e.remove(), dur * 1000 + 100);
 }
 
+// 點寵物：每次反應不一樣；連續點會怕癢，點太多會生氣
+let taps = [], madUntil = 0;
 function onPetTap() {
   if (!state.room || editing) return;
+  if (pet.holdDone) { pet.holdDone = false; return; } // 剛剛是長按摸摸，不算點
   const h = healthOf(state.room).id;
   if (h === "dead") return;
   track("pet");
-  if (pet.mode === "sleep") { petStandUp(); petSay("（被吵醒了）嗯…？"); return; }
-  const cv = $("#pet-canvas");
-  sfx("pet");
-  petAnimStop();
-  cv.classList.remove("eat"); void cv.offsetWidth; cv.classList.add("eat");
-  setTimeout(() => cv.classList.remove("eat"), 600);
-  const voice = speciesOf(state.room.species).voice;
-  if (stageOf(state.room.level).id === "egg") petSay("（蛋晃了一下）");
-  else petSay(h === "weak" ? "好餓…" : Math.random() < 0.5 ? petLine() : voice[Math.floor(Math.random() * voice.length)]);
+  if (pet.mode === "sleep") { petStandUp(); petAct("yawn", "（被吵醒了）嗯…？", true); return; }
+  const egg = petStage() === "egg";
+  if (egg || h === "weak" || pet.mode === "walking") {
+    const cv = $("#pet-canvas");
+    sfx("pet");
+    petAnimStop();
+    cv.classList.remove("eat"); void cv.offsetWidth; cv.classList.add("eat");
+    setTimeout(() => cv.classList.remove("eat"), 600);
+    petSay(egg ? "（蛋晃了一下）" : h === "weak" ? "好餓…" : petLine());
+    return;
+  }
+  const now = Date.now();
+  taps = [...taps.filter((t) => now - t < 4000), now];
+  if (taps.length >= 10 || now < madUntil) { // 第 10 下以後再點都是生氣，停手 4 秒才會消氣
+    madUntil = now + 4000;
+    if (pet.anim !== "q-stomp") petAct("angry", pick2(["不要一直戳啦！", "哼！生氣了！", "還戳！", "不理你了！"]), true);
+    return;
+  }
+  if (taps.length >= 4) { if (pet.anim !== "q-tickle") petAct("tickle", null, true); return; }
+  if (h === "hungry" && Math.random() < 0.4) return petAct("hungry", null, true);
+  const id = pick2(["laugh", "love", "shy", "wink", "wow", "shock", "special"]);
+  petAct(id, id !== "special" && id !== "shock" && Math.random() < 0.5 ? petLine() : null, true);
+}
+
+// 按住寵物不放：摸摸頭，放開才停
+function bindPetHold() {
+  const w = $("#pet-wrap");
+  let sx = 0, sy = 0;
+  const stop = () => {
+    clearTimeout(pet.holdT);
+    if (!pet.holding) return;
+    clearInterval(pet.holding); pet.holding = null;
+  };
+  w.addEventListener("pointerdown", (e) => {
+    stop(); pet.holdDone = false; sx = e.clientX; sy = e.clientY;
+    pet.holdT = setTimeout(() => {
+      if (editing || !petCanAct() || petStage() === "egg" || !["idle", "sit"].includes(pet.mode)) return;
+      const go = () => { petAct("petted", null, true); };
+      pet.holdDone = true;
+      go(); pet.holding = setInterval(go, 1800);
+    }, 450);
+  });
+  w.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 24) stop(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) w.addEventListener(ev, stop);
+  w.addEventListener("contextmenu", (e) => e.preventDefault()); // 手機長按不要跳選單
 }
 
 // ---------------- 小遊戲 ----------------
@@ -2561,6 +2716,7 @@ function bind() {
   }));
   $("#pet-wrap").classList.add("clickable");
   $("#pet-wrap").addEventListener("click", onPetTap);
+  bindPetHold();
   petSchedule();
   $("#btn-edit-done").onclick = () => setEditing(false);
   $("#btn-storage").onclick = openStorage;
