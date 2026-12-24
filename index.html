@@ -129,6 +129,7 @@
             <button class="btn primary wide big-btn" id="btn-feed"><i class="ic ic-camera"></i> 拍照餵食</button>
             <button class="btn danger wide big-btn hidden" id="btn-revive"><i class="ic ic-star"></i> 花 50 金幣復活</button>
             <button class="btn wide" id="btn-book"><i class="ic ic-book"></i> 圖鑑 <span id="book-count"></span></button>
+            <button class="feed-status hidden" id="feed-status"></button>
             <p class="tiny center" id="feed-hint">每張照片 +10 經驗值，每日第一張另外 +10 金幣</p>
           </div>
         </div>
@@ -299,7 +300,7 @@
   <div class="modal" id="modal-feed">
     <div class="modal-box">
       <h3>餵食照片</h3>
-      <img id="feed-preview" alt="預覽" />
+      <div id="feed-preview"></div>
       <label class="label">說點什麼（選填）</label>
       <input id="feed-caption" maxlength="60" placeholder="今天的午餐超好吃！" />
       <div class="btn-row">
@@ -452,6 +453,7 @@
       <div class="cam-stripes"><i></i><i></i><i></i><i></i></div>
       <div class="cam-screen">
         <video id="cam-video" playsinline muted autoplay></video>
+        <div class="cam-wait hidden" id="cam-wait">開鏡頭中…</div>
         <i class="cam-corner tl"></i><i class="cam-corner tr"></i><i class="cam-corner bl"></i><i class="cam-corner br"></i>
         <div class="cam-mission" id="cam-mission"></div>
         <div class="cam-zoom" id="cam-zoom"><span id="cam-zoom-text">1x</span><button data-z="1">1x</button><button data-z="2">2x</button><button data-z="3">3x</button></div>

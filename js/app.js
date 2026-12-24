@@ -5,7 +5,7 @@ import { firebaseConfig, PHOTO_MODE } from "./config.js";
 import { drawSprite, SPECIES, SPECIES_IDS, PETS_BY_PRICE, STARTER_PETS, speciesOf } from "./sprites.js";
 import { ACTS, SPECIAL, PROPS, emoteArt, pixelArt } from "./moods.js";
 import {
-  FIRST_PHOTO_COINS, xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
+  applyFeed, FIRST_PHOTO_COINS, xpToNext, stageOf, healthOf, missionsFor, missionProgress, todayKey, timeAgo, REVIVE_COST, MISSION_COINS, checkinStatus, CHECKIN_REWARDS, achievementStatus,
   furnitureOf, clampPos as clampPosLocal, ROOM_X_MIN, ROOM_X_MAX, ownsDecor, ownsWear,
   applyBuyWear, applySetWear, applyBuyDecor, applySetSpecies, applyBuyPet, ownsPet, petProgress, MAX_ROOMS,
 } from "./game.js";
@@ -115,7 +115,7 @@ async function boot() {
 async function onAuthChanged(user) {
   cleanup();
   state.user = user;
-  if (!user) return show("screen-login");
+  if (!user) { photoJobs.clear(); renderPhotoJobs(); return show("screen-login"); }
   show("screen-loading");
   try {
     state.profile = (await state.backend.getProfile()) || {};
@@ -643,7 +643,7 @@ async function onAvatarChosen(file) {
 
 // ---------------- 餵食 ----------------
 // 像素復古相機：直接在畫面裡開相機拍照（不支援時改用相簿）
-const cam = { stream: null, facing: "environment", token: 0, open: false, zoom: 1 };
+const cam = { stream: null, facing: "environment", token: 0, open: false, zoom: 1, starting: false, snapping: false };
 const ZOOM_MAX = 4;
 
 // 放大：用裁切的方式放大（每支手機都能用），拍下來的照片和取景框看到的一樣
@@ -696,10 +696,14 @@ function stopCamStream() {
   cam.token++;
   cam.stream?.getTracks().forEach((t) => t.stop());
   cam.stream = null;
+  cam.starting = false;
+  $("#cam-wait").classList.add("hidden");
   $("#cam-video").srcObject = null;
 }
 
 function camFail(text) {
+  cam.starting = false;
+  $("#cam-wait").classList.add("hidden");
   $("#cam-msg-text").textContent = text;
   $("#cam-msg").classList.remove("hidden");
   $("#cam-led").classList.add("off");
@@ -713,6 +717,8 @@ async function startCamStream() {
   $("#cam-msg").classList.add("hidden");
   $("#cam-led").classList.remove("off");
   if (!navigator.mediaDevices?.getUserMedia) return camFail("這個瀏覽器不能直接開相機，改用相簿選照片吧！");
+  cam.starting = true;
+  $("#cam-wait").classList.remove("hidden");
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: cam.facing }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false,
@@ -723,6 +729,9 @@ async function startCamStream() {
     v.srcObject = stream;
     setZoom(cam.zoom);
     await v.play().catch(() => {});
+    if (my !== cam.token) return;
+    cam.starting = false;
+    $("#cam-wait").classList.add("hidden");
     const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
     $("#cam-flip").disabled = devices.filter((x) => x.kind === "videoinput").length < 2;
   } catch (e) {
@@ -735,67 +744,139 @@ async function startCamStream() {
 
 function closeCamera() {
   cam.open = false;
+  cam.snapping = false;
+  $("#cam-shutter").classList.remove("snap");
+  $(".cam-freeze")?.remove();
   stopCamStream(); // 一關掉就把鏡頭真的關掉（狀態列的相機燈號也會跟著熄掉）
   $("#cam").classList.remove("open");
 }
 
 function snapPhoto() {
   const v = $("#cam-video");
+  if (cam.starting || cam.snapping) return; // 鏡頭還在開，或已經按過快門
   if (!cam.stream || !v.videoWidth) return pickFromGallery();
+  cam.snapping = true;
   sfx("shutter");
-  // 取正中間的正方形（跟取景框看到的一樣；有放大就裁得更小）
+  // 取正中間的正方形（跟取景框看到的一樣；有放大就裁得更小），直接畫成最後要存的大小
   const side = Math.min(v.videoWidth, v.videoHeight) / cam.zoom;
-  const out = Math.round(Math.min(1440, Math.max(side, 720)));
+  const out = Math.round(Math.min(1440, photoMaxSide(), Math.max(side, 720)));
   const c = document.createElement("canvas");
   c.width = c.height = out;
   const ctx = c.getContext("2d");
   ctx.imageSmoothingQuality = "high";
   if (cam.facing === "user") { ctx.translate(out, 0); ctx.scale(-1, 1); }
   ctx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, out, out);
-  stopCamStream(); // 拍好就馬上關鏡頭
+  // 取景框停在剛拍的那一張，鏡頭馬上關
+  c.className = "cam-freeze";
+  v.after(c);
+  stopCamStream();
   const fl = $("#cam-flash"), sh = $("#cam-shutter");
   fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
   sh.classList.add("snap");
   navigator.vibrate?.(30);
-  c.toBlob((blob) => {
-    setTimeout(() => {
-      sh.classList.remove("snap");
-      closeCamera();
-      if (blob) onPhotoChosen(blob); else toast("拍照失敗，再試一次");
-    }, 350);
-  }, "image/jpeg", 0.95);
+  setTimeout(() => {
+    if (!cam.snapping) return; // 閃光的時候就按了關閉
+    closeCamera();
+    showFeedPreview(c);
+  }, 250);
 }
 
-async function onPhotoChosen(file) {
-  if (!file) return;
-  if (!file.type.startsWith("image/")) return toast("請選擇圖片檔");
-  try {
-    // 照片保持原本的畫質（資料庫一筆最多 1MB，所以最長邊 1440）
-    const maxSide = state.backend.mode === "local" ? 800 : PHOTO_MODE === "storage" ? 2048 : 1440;
-    state.pendingPhoto = await compressImage(file, maxSide);
-  } catch (e) { return toast("這張照片讀不到，換一張試試"); }
-  $("#feed-preview").src = state.pendingPhoto.dataUrl;
+// 資料庫一筆最多 1MB，所以最長邊 1440
+const photoMaxSide = () => state.backend.mode === "local" ? 800 : PHOTO_MODE === "storage" ? 2048 : 1440;
+
+// 打開餵食視窗：預覽直接用畫好的照片，壓縮在背景做，不用等
+function showFeedPreview(canvas) {
+  const ready = encodePhoto(canvas);
+  ready.catch(() => {}); // 失敗會在送出時處理
+  state.pendingPhoto = { ready };
+  canvas.className = "";
+  $("#feed-preview").replaceChildren(canvas);
   $("#feed-caption").value = "";
+  $("#btn-feed-go").disabled = false;
   $("#modal-feed").classList.add("open");
 }
 
-async function doFeed() {
-  const btn = $("#btn-feed-go");
-  btn.disabled = true; btn.textContent = "上傳中…";
+// 從相簿選的照片：先打開視窗，再讀照片
+async function onPhotoChosen(file) {
+  if (!file) return;
+  if (!file.type.startsWith("image/")) return toast("請選擇圖片檔");
+  const loading = state.pendingPhoto = {};
+  $("#feed-preview").textContent = "讀取照片中…";
+  $("#btn-feed-go").disabled = true;
+  $("#modal-feed").classList.add("open");
+  const still = () => state.pendingPhoto === loading && $("#modal-feed").classList.contains("open");
   try {
-    const { blob, dataUrl } = state.pendingPhoto;
-    const missionId = ""; // 拍照不再算任務
-    const result = await state.backend.feed(state.roomId, {
-      blob, dataUrl, caption: $("#feed-caption").value.trim(), missionId, myName: state.profile.name,
-    });
+    const canvas = await loadPhoto(file, photoMaxSide());
+    if (still()) showFeedPreview(canvas);
+  } catch (e) {
+    if (!still()) return;
     $("#modal-feed").classList.remove("open");
-    switchView("view-pet");
-    playEat("好好吃！", result);
-    sfx("feed");
-    track("feed");
-    if (result.leveledUp) setTimeout(() => showLevelUp(result), 1300);
-  } catch (e) { toastErr(e); }
-  finally { btn.disabled = false; btn.textContent = "餵食！"; }
+    toast("這張照片讀不到，換一張試試");
+  }
+}
+
+// 按下「餵食！」：寵物馬上吃，照片在背景上傳
+function doFeed() {
+  const photo = state.pendingPhoto;
+  if (!photo?.ready || !state.room) return;
+  let fed;
+  try { fed = applyFeed(state.room, { uid: state.user.uid }); } catch (e) { return toastErr(e); }
+  state.pendingPhoto = null;
+  $("#modal-feed").classList.remove("open");
+  switchView("view-pet");
+  sendPhoto({ roomId: state.roomId, ready: photo.ready, caption: $("#feed-caption").value.trim(), myName: state.profile.name }, fed.patch);
+  playEat("好好吃！", fed.result);
+  sfx("feed");
+  if (fed.result.leveledUp) setTimeout(() => showLevelUp(fed.result), 1300);
+}
+
+// 還沒傳完、或沒傳成功的照片
+const photoJobs = new Set();
+async function sendPhoto(job, patch) {
+  job.error = null;
+  photoJobs.add(job);
+  renderPhotoJobs();
+  const send = async () => {
+    const { blob, dataUrl } = await job.ready;
+    // missionId 是空的：拍照不再算任務
+    await state.backend.feed(job.roomId, { blob, dataUrl, caption: job.caption, missionId: "", myName: job.myName });
+  };
+  try {
+    await (patch ? optimistic(patch, send) : send());
+    photoJobs.delete(job);
+    // 傳到一半換去別的房間的話，任務進度還是記在原本的房間
+    if (state.roomId === job.roomId) track("feed");
+    else if (missionsFor(job.roomId, todayKey()).some((m) => m.kind === "feed")) state.backend.addMissionProgress(job.roomId, "feed").catch(() => {});
+  } catch (e) {
+    if (!photoJobs.has(job)) return; // 已經登出了
+    toastErr(e);
+    job.error = e;
+  }
+  renderPhotoJobs();
+}
+
+function renderPhotoJobs() {
+  const el = $("#feed-status"), failed = [...photoJobs].some((j) => j.error);
+  el.classList.toggle("hidden", !photoJobs.size);
+  el.classList.toggle("failed", failed);
+  el.disabled = !failed;
+  el.textContent = failed ? "照片沒傳成功，點這裡再試一次" : "照片上傳中…先不要關掉遊戲";
+}
+
+async function retryPhotos() {
+  const failed = [...photoJobs].filter((j) => j.error);
+  if (!failed.length) return;
+  const again = await ask("照片沒傳成功，要再試一次嗎？按「取消」就不傳這張了。", "再試一次");
+  for (const job of failed) {
+    if (!photoJobs.has(job)) continue;
+    if (!again) { photoJobs.delete(job); continue; }
+    let patch = null;
+    if (state.room && state.roomId === job.roomId) {
+      try { patch = applyFeed(state.room, { uid: state.user.uid }).patch; } catch (e) { toastErr(e); continue; }
+    }
+    sendPhoto(job, patch);
+  }
+  renderPhotoJobs();
 }
 
 function playEat(text, result) {
@@ -835,27 +916,44 @@ function showLevelUp(result) {
   sfx(result.evolved ? "super" : "levelup");
 }
 
-// 把照片縮小壓縮成 JPEG，省流量也省空間
-function compressImage(file, maxSide) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+// 讀照片並縮小到最長邊 maxSide
+async function loadPhoto(file, maxSide) {
+  const url = URL.createObjectURL(file);
+  try {
     const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-      const g = c.getContext("2d");
-      g.imageSmoothingQuality = "high";
-      g.drawImage(img, 0, 0, c.width, c.height);
-      // 先用高畫質，太大放不進資料庫才慢慢降低
-      let q = 0.9, dataUrl;
-      do { dataUrl = c.toDataURL("image/jpeg", q); q -= 0.05; } while (dataUrl.length > 900000 && q > 0.5);
-      c.toBlob((blob) => resolve({ blob, dataUrl }), "image/jpeg", q + 0.05);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
     img.src = url;
+    await img.decode(); // 在背景解開照片，畫面不會卡住
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    const g = c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// 壓縮成 JPEG：先用最高畫質，放不進資料庫才找「放得下的最高畫質」
+const PHOTO_QUALITY = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9];
+const MAX_PHOTO_BYTES = 674000; // 轉成文字會變大 1/3，剛好在 90 萬字以內
+async function encodePhoto(canvas) {
+  const encode = (q) => new Promise((ok, bad) => canvas.toBlob((b) => (b ? ok(b) : bad(new Error("照片處理失敗，請重拍一張"))), "image/jpeg", q));
+  let lo = 0, hi = PHOTO_QUALITY.length - 1, blob = await encode(PHOTO_QUALITY[hi]);
+  if (blob.size > MAX_PHOTO_BYTES) {
+    blob = null;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1, b = await encode(PHOTO_QUALITY[mid]);
+      if (b.size <= MAX_PHOTO_BYTES) { blob = b; lo = mid + 1; } else hi = mid;
+    }
+    blob ||= await encode(PHOTO_QUALITY[0]);
+  }
+  const dataUrl = await new Promise((ok, bad) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result);
+    r.onerror = () => bad(r.error);
+    r.readAsDataURL(blob);
   });
+  return { blob, dataUrl };
 }
 
 // ---------------- 動態牆 ----------------
@@ -883,6 +981,20 @@ function markFeedSeen() {
   state.lastSeenPost = state.posts[0]?.createdAt || state.lastSeenPost;
   store("pp_lastSeen_" + state.roomId, state.lastSeenPost);
   $("#feed-dot").classList.add("hidden");
+}
+
+// 照片快滑到的時候才讀取，不會一進房間就把 50 張全部抓下來
+const nearLoad = new WeakMap();
+let nearWatcher = null;
+function whenNear(el, load) {
+  if (!window.IntersectionObserver) return load();
+  nearWatcher ||= new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    nearWatcher.unobserve(e.target);
+    nearLoad.get(e.target)();
+  }), { root: $("#view-feed .scroll"), rootMargin: "1200px 0px" });
+  nearLoad.set(el, load);
+  nearWatcher.observe(el);
 }
 
 function buildPost(p) {
@@ -913,7 +1025,8 @@ function buildPost(p) {
   }
   const cap = el.querySelector(".post-cap");
   if (p.caption) cap.textContent = p.caption; else cap.remove();
-  state.backend.getImage(state.roomId, p).then((src) => { el.querySelector(".post-img").src = src; }).catch(() => {});
+  const img = el.querySelector(".post-img"), roomId = state.roomId;
+  whenNear(img, () => state.backend.getImage(roomId, p).then((src) => { img.src = src; }).catch(() => {}));
 
   el.querySelector(".like").onclick = (e) => {
     const cur = state.posts.find((x) => x.id === p.id);
@@ -2713,10 +2826,11 @@ function bind() {
   bindPinch();
   // 切到別的 App 時先關掉相機，回來再打開
   document.addEventListener("visibilitychange", () => {
-    if (!cam.open) return;
+    if (!cam.open || cam.snapping) return;
     if (document.hidden) stopCamStream(); else startCamStream();
   });
   $("#btn-feed-go").onclick = doFeed;
+  $("#feed-status").onclick = retryPhotos;
   $("#btn-lv-ok").onclick = () => $("#modal-level").classList.remove("open");
   $("#btn-revive").onclick = (e) => run(e.target, async () => {
     if (state.room.coins < REVIVE_COST) throw new Error(`金幣不夠，需要 ${REVIVE_COST} 金幣（完成每日任務可以賺）`);
