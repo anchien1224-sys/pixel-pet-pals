@@ -27,6 +27,7 @@ import * as guessGame from "./games/guess.js";
 import * as clawGame from "./games/claw.js";
 import * as gachaGame from "./games/gacha.js";
 import { installIcons, ic, COIN } from "./icons.js";
+import { shootRoom, makeCard, loadSnapFont } from "./snap.js";
 
 installIcons();
 
@@ -1582,6 +1583,84 @@ function renderDecor() {
   $("#floor-bg").style.background = (DECOR_BY_ID[r.floor] || DECOR_BY_ID[DEFAULT_FLOOR]).bg;
 }
 
+// ---------------- 房間截圖 ----------------
+// 按下去就把那一刻的房間畫成圖片；切換「現在的畫面／整個房間」用的是同一張，寵物不會跑掉
+const snap = { shot: null, info: null, cards: {}, mode: "view" };
+const SNAP_TIP = "長按圖片也可以儲存或分享";
+
+async function openSnap() {
+  const r = state.room, d = new Date();
+  const days = Math.floor((Date.now() - (r.createdAt || Date.now())) / 86400000) + 1;
+  const info = {
+    name: r.petName, level: r.level,
+    line: `一起生活第 ${days} 天` + (r.members.length > 1 ? `・${r.members.length} 個人一起養` : ""),
+    date: `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
+  };
+  await loadSnapFont(Object.values(info).join("") + $("#pet-bubble").textContent + $("#hd-banner").textContent + "Lv.50元寵物機");
+  if (state.room?.id !== r.id || !$("#view-pet").classList.contains("active")) return; // 等字型的時候換頁了
+  snap.shot = shootRoom($("#room-scene"), $("#room-view"), {
+    wall: (DECOR_BY_ID[r.wall] || DECOR_BY_ID[DEFAULT_WALL]).bg, floor: (DECOR_BY_ID[r.floor] || DECOR_BY_ID[DEFAULT_FLOOR]).bg,
+  });
+  snap.info = info;
+  Object.values(snap.cards).forEach((c) => URL.revokeObjectURL(c.url));
+  snap.cards = {};
+  sfx("shutter");
+  const fl = $("#snap-flash");
+  fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+  await showSnap("view");
+  $("#modal-snap").classList.add("open");
+}
+
+async function showSnap(mode) {
+  const shot = snap.shot;
+  snap.mode = mode;
+  $$("#snap-modes .chip").forEach((b) => b.classList.toggle("sel", b.dataset.mode === mode));
+  snapMsg(SNAP_TIP);
+  // 先把圖片準備好，按分享時才來得及（iPhone 規定按下去就要馬上分享）
+  if (!snap.cards[mode]) {
+    const blob = await new Promise((ok) => makeCard(shot, mode === "full", snap.info).toBlob(ok, "image/png"));
+    if (!blob) throw new Error("圖片做不出來，再試一次");
+    if (snap.shot !== shot) return;
+    const name = `pet-room-${snap.info.date.replaceAll(".", "-")}.png`; // 檔名用英文，有些手機遇到中文檔名會存成奇怪的名字
+    snap.cards[mode] = { url: URL.createObjectURL(blob), file: new File([blob], name, { type: "image/png" }) };
+  }
+  if (snap.mode === mode) $("#snap-img").src = snap.cards[mode].url;
+}
+
+function snapMsg(text, good = false) {
+  $("#snap-msg").textContent = text;
+  $("#snap-msg").classList.toggle("good", good);
+}
+
+async function saveSnap() {
+  const card = snap.cards[snap.mode];
+  if (!card) return;
+  // 試玩版放在 Claude 的頁面裡，要透過它的下載功能；正式版直接下載
+  if (window.claude?.use) {
+    snapMsg("準備存圖片…");
+    try {
+      const dl = await window.claude.use("downloads");
+      if (!dl) return snapMsg("這裡不能直接存，請長按圖片儲存");
+      await dl.save({ filename: card.file.name, data: card.file });
+      snapMsg("圖片存好了！", true);
+    } catch (e) { snapMsg(e?.code === "declined" ? SNAP_TIP : "這裡不能直接存，請長按圖片儲存"); }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = card.url; a.download = card.file.name;
+  a.click();
+  snapMsg("圖片下載好了！沒看到的話，長按圖片也可以儲存", true);
+}
+
+async function shareSnap() {
+  const card = snap.cards[snap.mode];
+  if (!card) return;
+  if (window.claude?.use) return snapMsg("試玩版不能直接分享，正式版會跳出手機的分享選單。先按「存圖片」試試");
+  if (!navigator.canShare?.({ files: [card.file] })) return snapMsg("這個瀏覽器不能直接分享，請先存圖片再傳給朋友");
+  try { await navigator.share({ files: [card.file] }); }
+  catch (e) { if (e.name !== "AbortError") snapMsg("分享沒有成功，請先存圖片再傳給朋友"); }
+}
+
 // ---------------- 買寵物 ----------------
 function renderPetShop() {
   const room = state.room, grid = $("#pet-grid"), now = room.species || "mochi";
@@ -2546,6 +2625,7 @@ function bindBackButton() {
     [open("#modal-rooms"), shut("#modal-rooms")],
     [open("#modal-install"), shut("#modal-install")],
     [open("#modal-book"), shut("#modal-book")],
+    [open("#modal-snap"), shut("#modal-snap")],
     [open("#modal-feed"), shut("#modal-feed")],
     [open("#cam"), closeCamera],
     [open("#game-result"), closeGame],
@@ -2587,6 +2667,12 @@ function bind() {
   $("#btn-book").onclick = () => { $("#modal-book").classList.add("open"); $(".book-scroll").scrollTop = 0; };
   $("#btn-book-close").onclick = () => $("#modal-book").classList.remove("open");
   $("#modal-book").addEventListener("click", (e) => { if (e.target.id === "modal-book") e.currentTarget.classList.remove("open"); });
+  $("#btn-snap").onclick = (e) => run(e.currentTarget, openSnap);
+  $$("#snap-modes .chip").forEach((b) => (b.onclick = () => showSnap(b.dataset.mode).catch(toastErr)));
+  $("#btn-snap-save").onclick = saveSnap;
+  $("#btn-snap-share").onclick = shareSnap;
+  $("#btn-snap-close").onclick = () => $("#modal-snap").classList.remove("open");
+  $("#modal-snap").addEventListener("click", (e) => { if (e.target.id === "modal-snap") e.currentTarget.classList.remove("open"); });
   $("#btn-rooms").onclick = openRooms;
   $("#btn-rooms2").onclick = openRooms;
   $("#btn-rooms-close").onclick = () => $("#modal-rooms").classList.remove("open");

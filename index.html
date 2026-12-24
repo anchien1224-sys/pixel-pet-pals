@@ -106,6 +106,8 @@
           </div>
           </div></div>
             <button class="scene-btn" id="btn-edit"><i class="ic ic-sofa"></i> 擺放</button>
+            <button class="scene-btn" id="btn-snap"><i class="ic ic-photo"></i> 截圖</button>
+            <div class="snap-flash" id="snap-flash"></div>
             <button class="room-arrow l" id="room-l" aria-label="往左看">◀</button>
             <button class="room-arrow r" id="room-r" aria-label="往右看">▶</button>
           </div>
@@ -390,6 +392,23 @@
       <p class="tiny" id="rooms-tip"></p>
       <button class="btn primary wide" id="btn-rooms-add">＋ 加入或建立房間</button>
       <button class="btn wide" id="btn-rooms-close">關閉</button>
+    </div>
+  </div>
+
+  <!-- 房間截圖（寵物頁的「截圖」打開） -->
+  <div class="modal" id="modal-snap">
+    <div class="modal-box">
+      <div class="book-head"><h3><i class="ic ic-photo"></i> 房間截圖</h3><button class="btn" id="btn-snap-close">關閉</button></div>
+      <div class="chips" id="snap-modes">
+        <button class="chip sel" data-mode="view">現在的畫面</button>
+        <button class="chip" data-mode="full">整個房間</button>
+      </div>
+      <img class="snap-img" id="snap-img" alt="房間截圖" />
+      <p class="tiny center" id="snap-msg" role="status"></p>
+      <div class="btn-row">
+        <button class="btn" id="btn-snap-save">存圖片</button>
+        <button class="btn primary" id="btn-snap-share">分享</button>
+      </div>
     </div>
   </div>
 

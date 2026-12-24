@@ -354,6 +354,14 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .scene-btn { position: absolute; right: 10px; top: 10px; z-index: 210; background: #00000088; color: var(--text); border: 0; padding: 6px 10px; font-size: 12px; cursor: pointer;
   box-shadow: 0 0 0 2px var(--line); }
 .room-box.editing .scene-btn { display: none; }
+#btn-snap { top: auto; bottom: 10px; }
+/* 房間截圖 */
+.snap-flash { position: absolute; inset: 0; z-index: 220; background: #fff; opacity: 0; pointer-events: none; }
+.snap-flash.go { animation: snapflash .35s steps(4); }
+@keyframes snapflash { from { opacity: .9; } to { opacity: 0; } }
+.snap-img { display: block; width: 100%; margin: 14px 0 10px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+#snap-msg { min-height: 1.6em; margin: 0 0 4px; }
+#snap-msg.good { color: var(--green); }
 .edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--bg2); box-shadow: 0 var(--px) 0 var(--line); }
 .edit-bar .btn { margin: 0; padding: 8px 10px; font-size: 13px; }
 .edit-hint { flex: 1 1 100%; font-size: 12px; color: var(--yellow); }
