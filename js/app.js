@@ -975,6 +975,7 @@ function renderFeed() {
   if (onFeed) markFeedSeen();
   else $("#feed-dot").classList.toggle("hidden", !(newest > state.lastSeenPost && state.posts[0].uid !== state.user.uid));
   if (state.room) renderMembers();
+  if ($("#modal-likes").classList.contains("open")) renderLikes();
 }
 
 function markFeedSeen() {
@@ -1028,7 +1029,9 @@ function buildPost(p) {
   const img = el.querySelector(".post-img"), roomId = state.roomId;
   whenNear(img, () => state.backend.getImage(roomId, p).then((src) => { img.src = src; }).catch(() => {}));
 
+  const held = bindLikeHold(el.querySelector(".like"), p.id);
   el.querySelector(".like").onclick = (e) => {
+    if (held(e)) return; // 長按是看名單，放開時不要按到愛心
     const cur = state.posts.find((x) => x.id === p.id);
     if (!(cur.likes || []).includes(state.user.uid)) { sfx("heart"); track("heart"); }
     state.backend.toggleLike(state.roomId, cur).catch(toastErr);
@@ -1055,6 +1058,46 @@ function buildPost(p) {
   };
   refreshTimes(el);
   return el;
+}
+
+// 長按愛心：看誰按了愛心。回傳的函式用來判斷「這次點擊是不是長按放開」
+function bindLikeHold(btn, postId) {
+  let timer = 0, sx = 0, sy = 0, done = false;
+  const stop = () => clearTimeout(timer);
+  btn.addEventListener("pointerdown", (e) => {
+    stop(); done = false;
+    if (e.button) return;
+    sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => { done = true; openLikes(postId); }, 450);
+  });
+  btn.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) stop(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) btn.addEventListener(ev, stop);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault()); // 手機長按不要跳選單
+  return (e) => { const was = done && e.detail > 0; done = false; return was; }; // detail 是 0 代表用鍵盤按的
+}
+
+let likesPostId = null;
+function openLikes(postId) {
+  likesPostId = postId;
+  renderLikes();
+  $("#modal-likes").classList.add("open");
+}
+
+function renderLikes() {
+  const p = state.posts.find((x) => x.id === likesPostId);
+  if (!p) return $("#modal-likes").classList.remove("open"); // 照片被刪掉了
+  const likes = p.likes || [], list = $("#likes-list");
+  $("#likes-count").textContent = likes.length ? `${likes.length} 人` : "";
+  $("#likes-empty").classList.toggle("hidden", likes.length > 0);
+  list.innerHTML = "";
+  likes.forEach((uid) => {
+    // 已經離開房間的人沒有名字了，就從他發過的照片找
+    const name = state.room?.memberInfo?.[uid]?.name || state.posts.find((x) => x.uid === uid)?.name || "離開的朋友";
+    const li = document.createElement("li"), span = document.createElement("span");
+    span.textContent = name + (uid === state.user.uid ? "（我）" : "");
+    li.append(avatar(uid, name), span);
+    list.append(li);
+  });
 }
 
 function updatePost(el, p) {
@@ -2740,6 +2783,7 @@ function bindBackButton() {
     [open("#modal-checkin"), shut("#modal-checkin")],
     [open("#modal-storage"), shut("#modal-storage")],
     [open("#modal-rooms"), shut("#modal-rooms")],
+    [open("#modal-likes"), shut("#modal-likes")],
     [open("#modal-install"), shut("#modal-install")],
     [open("#modal-book"), shut("#modal-book")],
     [open("#modal-snap"), shut("#modal-snap")],
@@ -2792,6 +2836,11 @@ function bind() {
   $("#modal-snap").addEventListener("click", (e) => { if (e.target.id === "modal-snap") e.currentTarget.classList.remove("open"); });
   $("#btn-rooms").onclick = openRooms;
   $("#btn-rooms2").onclick = openRooms;
+  $("#btn-likes-close").onclick = () => $("#modal-likes").classList.remove("open");
+  // 要在背景「按下又放開」才關：長按愛心放開手指時，不能把剛打開的名單關掉
+  let likesBackdrop = false;
+  $("#modal-likes").addEventListener("pointerdown", (e) => { likesBackdrop = e.target.id === "modal-likes"; });
+  $("#modal-likes").addEventListener("click", (e) => { if (likesBackdrop && e.target.id === "modal-likes") e.currentTarget.classList.remove("open"); likesBackdrop = false; });
   $("#btn-rooms-close").onclick = () => $("#modal-rooms").classList.remove("open");
   $("#modal-rooms").addEventListener("click", (e) => { if (e.target.id === "modal-rooms") e.currentTarget.classList.remove("open"); });
   $("#btn-rooms-add").onclick = () => { $("#modal-rooms").classList.remove("open"); showSetup(true); };
