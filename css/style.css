@@ -354,7 +354,8 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .scene-btn { position: absolute; right: 10px; top: 10px; z-index: 210; background: #00000088; color: var(--text); border: 0; padding: 6px 10px; font-size: 12px; cursor: pointer;
   box-shadow: 0 0 0 2px var(--line); }
 .room-box.editing .scene-btn { display: none; }
-#btn-snap { top: auto; bottom: 10px; }
+#btn-edit { left: 10px; right: auto; }
+#btn-edit, #btn-snap { top: auto; bottom: 10px; }
 /* 房間截圖 */
 .snap-flash { position: absolute; inset: 0; z-index: 220; background: #fff; opacity: 0; pointer-events: none; }
 .snap-flash.go { animation: snapflash .35s steps(4); }

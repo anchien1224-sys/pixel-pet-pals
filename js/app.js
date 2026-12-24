@@ -403,7 +403,7 @@ function checkMissions() {
 }
 function goMission(m) {
   if (m.go === "feed") return openCamera();
-  if (m.go === "pet") { switchView("view-pet"); if (m.kind === "move") setTimeout(() => toast("按房間右上角的「擺放」，拖一個家具換位置"), 300); else setTimeout(() => toast("點一下寵物就是摸摸牠"), 300); return; }
+  if (m.go === "pet") { switchView("view-pet"); if (m.kind === "move") setTimeout(() => toast("按房間左下角的「擺放」，拖一個家具換位置"), 300); else setTimeout(() => toast("點一下寵物就是摸摸牠"), 300); return; }
   if (m.go === "feed-list") return switchView("view-feed");
   if (m.go === "shop") { switchView("view-shop"); setTimeout(() => toast("在商店的「服裝」幫寵物換衣服"), 300); return; }
   switchView("view-games");
