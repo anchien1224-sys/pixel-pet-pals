@@ -20,6 +20,10 @@ body { font-family: "DotGothic16", "PingFang TC", "Noto Sans TC", "Microsoft Jhe
 button, input { font: inherit; color: inherit; }
 /* iPhone 的 Safari 遇到 16px 以下的輸入框會自動放大畫面、而且不會縮回來 → 輸入框至少 16px */
 input, textarea, select { font-size: max(16px, 1em); }
+/* 手機長按不要跳出藍色選取框和系統選單（整頁都關）；要打字、會想複製的文字和想存的照片再打開 */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, .post-cap, .comment, .room-code { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.post-img { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .hidden { display: none !important; }
 
 #app { position: relative; max-width: 480px; height: 100dvh; margin: 0 auto; background: var(--bg); overflow: hidden;
@@ -365,7 +369,7 @@ button, a, label, input, select, textarea, .chip, .tab, .clickable, .species-opt
 .snap-flash { position: absolute; inset: 0; z-index: 220; background: #fff; opacity: 0; pointer-events: none; }
 .snap-flash.go { animation: snapflash .35s steps(4); }
 @keyframes snapflash { from { opacity: .9; } to { opacity: 0; } }
-.snap-img { display: block; width: 100%; margin: 14px 0 10px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.snap-img { display: block; width: 100%; margin: 14px 0 10px; -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
 #snap-msg { min-height: 1.6em; margin: 0 0 4px; }
 #snap-msg.good { color: var(--green); }
 .edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--bg2); box-shadow: 0 var(--px) 0 var(--line); }
